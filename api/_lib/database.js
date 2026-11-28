@@ -499,14 +499,17 @@ export async function respondToWatchedInvitation(username, invitationId, action)
   const rows = await sql`WITH accepted AS (
       UPDATE watched_invitations SET status = 'accepted', resolved_at = NOW()
       WHERE id = ${invitationId} AND recipient_username = ${username} AND status = 'pending'
-      RETURNING media_id, watched_date
+      RETURNING media_id, watched_date, inviter_username
     ), saved AS (
       INSERT INTO movies (tmdb_id, owner_login, record, catalog_id)
-      SELECT media_id, ${username}, jsonb_build_object('tmdbId', media_id, 'status', 'watched', 'watchedDate', watched_date), media_id FROM accepted
-      ON CONFLICT (owner_login, catalog_id) DO UPDATE SET record = CASE
+      SELECT media_id, ${username}, jsonb_build_object('tmdbId', media_id, 'status', 'watched', 'watchedDate', watched_date, 'watchedWith', jsonb_build_array(inviter_username)), media_id FROM accepted
+      ON CONFLICT (owner_login, catalog_id) DO UPDATE SET record = (CASE
         WHEN movies.record->>'status' = 'watched' THEN movies.record
         ELSE movies.record || jsonb_build_object('status', 'watched', 'watchedDate', COALESCE(movies.record->>'watchedDate', EXCLUDED.record->>'watchedDate'))
-      END
+      END) || jsonb_build_object('watchedWith', CASE
+        WHEN COALESCE(movies.record->'watchedWith', '[]'::jsonb) @> EXCLUDED.record->'watchedWith' THEN COALESCE(movies.record->'watchedWith', '[]'::jsonb)
+        ELSE COALESCE(movies.record->'watchedWith', '[]'::jsonb) || (EXCLUDED.record->'watchedWith')
+      END)
       RETURNING catalog_id
     ) SELECT catalog_id FROM saved`;
   return rows.length > 0;

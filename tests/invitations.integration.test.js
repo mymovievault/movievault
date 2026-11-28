@@ -74,6 +74,7 @@ test("watched invitations respect recipient consent and preserve existing movie 
   assert.equal(existingMovie.rating, 9);
   assert.equal(existingMovie.notes, "private notes");
   assert.equal(existingMovie.watchedDate, "2025-08-01");
+  assert.deepEqual(existingMovie.watchedWith, [sender]);
 
   const decliningInvite = await listWatchedInvitations(decliningRecipient);
   assert.equal(await respondToWatchedInvitation(decliningRecipient, decliningInvite[0].id, "decline"), true);
@@ -86,5 +87,6 @@ test("watched invitations respect recipient consent and preserve existing movie 
   assert.equal(newRecipientMovies.length, 1);
   assert.equal(newRecipientMovies[0].status, "watched");
   assert.equal(newRecipientMovies[0].watchedDate, watchedDate);
+  assert.deepEqual(newRecipientMovies[0].watchedWith, [sender]);
   assert.equal(await respondToWatchedInvitation(newRecipient, newRecipientInvites[0].id, "accept"), false);
 });
