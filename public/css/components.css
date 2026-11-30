@@ -212,3 +212,6 @@ blockquote { max-width: 480px; margin: 0 0 35px; padding-left: 18px; color: #e9e
 .episode-search .search-box { flex: 1 1 220px; }
 .episode-search select { padding: 10px; color: #e9e5dc; background: #252925; border: 1px solid #50564e; font: inherit; font-size: 12px; }
 .episode-list li[hidden], .season[hidden] { display: none; }
+.add-panels { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px 16px; margin: 0 0 88px; }
+.add-panels .add-movie-panel { margin: 0; }
+.add-panels .add-movie-panel[open] { flex-basis: 100%; }

@@ -246,9 +246,10 @@ function bindShelfControls(library, render, tmdbClient, theatreClient, active, w
     const count = root.querySelector("[data-library-count]");
     if (count) count.textContent = `Showing ${root.querySelectorAll(".movie-card:not([hidden])").length} of ${root.querySelectorAll(".movie-card").length} titles`;
   });
-  bindMovieForm(root, async (formData, metadata) => {
+  bindMovieForm(root, async (formData, metadata, kind) => {
     const record = library.add({
       ...metadata,
+      ...(kind === "series" ? { mediaType: "tv" } : {}),
       metadataSource: metadata.metadataSource || "manual",
       title: formData.title.trim(),
       year: metadata.year || null,
@@ -271,6 +272,10 @@ function bindShelfControls(library, render, tmdbClient, theatreClient, active, w
       const saved = await saveMovie(record, MOVIE_API_URL ? `${MOVIE_API_URL}/api/movies` : "");
       library.remove(record.tmdbId);
       library.add(saved || record);
+      if (kind === "series") {
+        window.location.hash = `#/movie/${(saved || record).tmdbId}`;
+        return;
+      }
       const shelf = formData.status === "wishlist" ? "/wishlist" : formData.status === "upcoming" ? "/upcoming" : "/library";
       const page = shelf === "/wishlist" ? wishlistPage(library, "wishlist", "Wishlist") : shelf === "/upcoming" ? upcomingPage(library, "upcoming", "Upcoming") : libraryPage(library, ["watched", "watching"], "Watched & Watching");
       render(page, shelf);
