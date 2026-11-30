@@ -314,3 +314,8 @@ body.modal-open { overflow: hidden; }
 .add-type-option:hover { color: #e9e5dc; border-color: #50564e; }
 .add-type-option.is-active { color: #151715; background: #d8a35d; border-color: #d8a35d; }
 [data-add-form][hidden] { display: none; }
+.form-details { margin-top: 18px; }
+.form-details[hidden] { display: none; }
+.manual-entry { margin: 0; }
+.manual-entry .text-link { padding: 0; background: transparent; border: 0; border-bottom: 1px solid #50564e; }
+.manual-entry .text-link:hover { color: #e9e5dc; border-color: #d8a35d; }

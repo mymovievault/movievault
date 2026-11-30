@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Movie Vault">
+  <defs>
+    <radialGradient id="glow" cx="72%" cy="8%" r="80%">
+      <stop offset="0" stop-color="#2c342d"/>
+      <stop offset="1" stop-color="#101211"/>
+    </radialGradient>
+  </defs>
+  <rect width="64" height="64" rx="15" fill="url(#glow)"/>
+  <rect x="1" y="1" width="62" height="62" rx="14" fill="none" stroke="#343833" stroke-width="2"/>
+  <circle cx="32" cy="32" r="18" fill="none" stroke="#d8a35d" stroke-width="4"/>
+  <circle cx="32" cy="32" r="25" fill="none" stroke="#d8a35d" stroke-opacity=".35" stroke-width="1.5" stroke-dasharray="1 5.0415" stroke-linecap="round"/>
+  <path d="M27 23.5v17a1 1 0 0 0 1.5.86l14.2-8.5a1 1 0 0 0 0-1.72l-14.2-8.5a1 1 0 0 0-1.5.86z" fill="#e9e5dc"/>
+</svg>
