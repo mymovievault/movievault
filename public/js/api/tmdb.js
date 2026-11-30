@@ -73,7 +73,22 @@ export function createTmdbClient({ token, apiUrl } = {}) {
     },
     async seasonEpisodes(tvId, seasonNumber) {
       const data = await request(`/tv/${encodeURIComponent(tvId)}/season/${encodeURIComponent(seasonNumber)}?language=en-US`);
-      return (data.episodes || []).map((episode) => ({ episodeNumber: episode.episode_number, name: episode.name || `Episode ${episode.episode_number}`, airDate: episode.air_date || "", runtime: episode.runtime || 0 }));
+      return (data.episodes || []).map((episode) => ({ episodeNumber: episode.episode_number, name: episode.name || `Episode ${episode.episode_number}`, airDate: episode.air_date || "", runtime: episode.runtime || 0, overview: episode.overview || "", rating: episode.vote_average || 0, still: imageUrl(episode.still_path, "w300") }));
+    },
+    async episodeDetails(tvId, seasonNumber, episodeNumber) {
+      const data = await request(`/tv/${encodeURIComponent(tvId)}/season/${encodeURIComponent(seasonNumber)}/episode/${encodeURIComponent(episodeNumber)}?append_to_response=credits&language=en-US`);
+      const crew = [...(data.crew || []), ...(data.credits?.crew || [])];
+      const names = (job) => [...new Set(crew.filter((person) => person.job === job).map((person) => person.name))];
+      return {
+        directors: names("Director"),
+        writers: [...new Set(crew.filter((person) => ["Writer", "Screenplay", "Teleplay", "Story"].includes(person.job)).map((person) => person.name))],
+        guestStars: [...new Map([...(data.guest_stars || []), ...(data.credits?.guest_stars || [])].map((person) => [person.id, person])).values()].slice(0, 8).map((person) => ({ name: person.name, character: person.character || "" })),
+      };
+    },
+    async searchTv(query) {
+      if (!token && !apiUrl) return [];
+      const data = await request(`/search/tv?query=${encodeURIComponent(query)}&include_adult=false&language=en-US`);
+      return (data.results || []).map((item) => ({ ...item, media_type: "tv" }));
     },
     async person(id, source = "TMDB") {
       if (source.toLowerCase() === "wikidata") {

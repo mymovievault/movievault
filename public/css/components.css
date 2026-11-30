@@ -215,3 +215,9 @@ blockquote { max-width: 480px; margin: 0 0 35px; padding-left: 18px; color: #e9e
 .add-panels { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px 16px; margin: 0 0 88px; }
 .add-panels .add-movie-panel { margin: 0; }
 .add-panels .add-movie-panel[open] { flex-basis: 100%; }
+.episode-still { width: 120px; flex: none; aspect-ratio: 16 / 9; object-fit: cover; background: #252925; }
+.episode-overview, .episode-credits span { display: block; margin-top: 4px; color: #b5b9b1; font: 12px/1.45 "Manrope", sans-serif; }
+.episode-credits { display: block; margin-top: 6px; }
+.episode-credits[hidden] { display: none; }
+.episode-more { margin-top: 4px; font-size: 11px; }
+@media (max-width: 520px) { .episode-still { width: 84px; } }

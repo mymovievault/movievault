@@ -307,7 +307,7 @@ function bindTitleSearch(form, tmdbClient) {
     results.innerHTML = `<p class="search-status">Searching TMDB...</p>`;
     timer = setTimeout(async () => {
       try {
-        const found = await tmdbClient.search(query);
+        const found = form.dataset.kind === "series" && tmdbClient.searchTv ? await tmdbClient.searchTv(query).catch(() => tmdbClient.search(query)) : await tmdbClient.search(query);
         const matches = form.dataset.kind === "series" ? found.filter((item) => item.media_type === "tv" || (item.media_type === "wikidata" && /series/i.test(item.description || ""))) : found;
         if (currentRequest !== requestId) return;
         results.innerHTML = matches.length ? matches.slice(0, 6).map((item, index) => `<button type="button" class="search-result" data-result-index="${index}">${item.poster_path ? `<img src="${escapeAttr(imageUrl(item.poster_path, "w92"))}" alt="" />` : `<span class="search-result-placeholder" aria-hidden="true">MV</span>`}<span><strong>${escapeHtml(item.title || item.name)}</strong><small>${item.media_type === "wikidata" ? `Wikidata / ${escapeHtml(item.description || "Open movie data")}` : `${escapeHtml((item.release_date || item.first_air_date || "").slice(0, 4))} / ${item.media_type === "tv" ? "Series" : "Movie"}`}</small></span></button>`).join("") : `<p class="search-status">No titles found.</p>`;

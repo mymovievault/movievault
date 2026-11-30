@@ -10,7 +10,7 @@ export function tmdbTvId(movie) {
 export function episodeTrackerShell(movie) {
   const tvId = tmdbTvId(movie);
   if (!tvId) return "";
-  return `<section class="episode-tracker" data-episode-tracker="${escapeAttr(movie.tmdbId)}" data-tv-id="${escapeAttr(tvId)}"><h2>Episodes</h2><p class="search-status" data-episode-summary>Loading seasons...</p><div class="episode-search" data-episode-search hidden><label class="search-box"><span>Search episodes</span><input data-episode-query type="search" placeholder="Episode title or number (e.g. 5 or E5)" /></label><label class="search-box"><span>Show</span><select data-episode-filter><option value="all">All episodes</option><option value="unwatched">Unwatched</option><option value="watched">Watched</option></select></label></div><p class="search-status" data-episode-search-status role="status"></p><div data-episode-seasons></div></section>`;
+  return `<section class="episode-tracker" data-episode-tracker="${escapeAttr(movie.tmdbId)}" data-tv-id="${escapeAttr(tvId)}"><h2>Episodes</h2><p class="search-status" data-episode-summary>Loading seasons...</p><div class="episode-search" data-episode-search hidden><label class="search-box"><span>Search episodes</span><input data-episode-query type="search" placeholder="Episode title or number (e.g. 5 or E5)" /></label><label class="search-box"><span>Show</span><select data-episode-filter><option value="all">All episodes</option><option value="unwatched">Unwatched</option><option value="watched">Watched</option></select></label></div><p class="search-status" data-episode-search-status role="status"></p><div data-episode-seasons></div><p class="search-status tmdb-attribution">Episode data from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.</p></section>`;
 }
 
 export async function bindEpisodeTracker(root, movie, tmdbClient, save) {
@@ -73,7 +73,7 @@ export async function bindEpisodeTracker(root, movie, tmdbClient, save) {
 
   const renderEpisodes = (season, body, episodes) => {
     const done = new Set(watched[season.seasonNumber] || []);
-    body.innerHTML = `<div class="episode-actions"><button type="button" class="button button-quiet" data-season-all>Mark season watched</button><button type="button" class="button button-quiet" data-season-none>Clear season</button></div><ul class="episode-list">${episodes.map((episode) => `<li><label class="episode-row"><input type="checkbox" data-episode="${episode.episodeNumber}"${done.has(episode.episodeNumber) ? " checked" : ""} /><span><strong>E${episode.episodeNumber} · ${escapeHtml(episode.name)}</strong><small>${escapeHtml([episode.airDate, episode.runtime ? `${episode.runtime} min` : ""].filter(Boolean).join(" · "))}</small></span></label></li>`).join("")}</ul>`;
+    body.innerHTML = `<div class="episode-actions"><button type="button" class="button button-quiet" data-season-all>Mark season watched</button><button type="button" class="button button-quiet" data-season-none>Clear season</button></div><ul class="episode-list">${episodes.map((episode) => `<li><label class="episode-row"><input type="checkbox" data-episode="${episode.episodeNumber}"${done.has(episode.episodeNumber) ? " checked" : ""} />${episode.still ? `<img class="episode-still" src="${escapeAttr(episode.still)}" alt="" loading="lazy" />` : ""}<span><strong>E${episode.episodeNumber} · ${escapeHtml(episode.name)}</strong><small>${escapeHtml([episode.airDate, episode.runtime ? `${episode.runtime} min` : "", episode.rating ? `★ ${episode.rating.toFixed(1)}` : ""].filter(Boolean).join(" · "))}</small>${episode.overview ? `<span class="episode-overview">${escapeHtml(episode.overview)}</span>` : ""}<button type="button" class="text-link episode-more" data-episode-more="${episode.episodeNumber}">Cast &amp; crew</button><span class="episode-credits" data-episode-credits hidden></span></span></label></li>`).join("")}</ul>`;
   };
 
   try {
@@ -155,7 +155,26 @@ export async function bindEpisodeTracker(root, movie, tmdbClient, save) {
     persist();
   });
 
-  container.addEventListener("click", (event) => {
+  container.addEventListener("click", async (event) => {
+    const more = event.target.closest("[data-episode-more]");
+    if (more) {
+      event.preventDefault();
+      const box = more.closest("li").querySelector("[data-credits-target]") || more.closest("li").querySelector("[data-episode-credits]");
+      if (!box.hidden) { box.hidden = true; return; }
+      box.hidden = false;
+      if (box.dataset.loaded) return;
+      box.textContent = "Loading...";
+      const seasonNumber = Number(more.closest("details.season").dataset.season);
+      try {
+        const info = await tmdbClient.episodeDetails(tvId, seasonNumber, more.dataset.episodeMore);
+        const line = (label, values) => values.length ? `<span>${label}: ${escapeHtml(values.join(", "))}</span>` : "";
+        box.innerHTML = [line("Director", info.directors), line("Writers", info.writers), line("Guest stars", info.guestStars.map((person) => person.character ? `${person.name} (${person.character})` : person.name))].join("") || "No cast or crew listed for this episode.";
+        box.dataset.loaded = "true";
+      } catch {
+        box.textContent = "Could not load details.";
+      }
+      return;
+    }
     const bulk = event.target.closest("[data-season-all], [data-season-none]");
     if (!bulk) return;
     const details = bulk.closest("details.season");
