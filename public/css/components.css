@@ -250,3 +250,12 @@ blockquote { max-width: 480px; margin: 0 0 35px; padding-left: 18px; color: #e9e
 .episode-credits { margin: 6px 0 0 28px; }
 .episode-info { display: block; min-width: 0; }
 .episode-actions .button { font-size: 10px; }
+/* Keep the poster pinned to the top of the detail page */
+.detail { align-items: start; }
+.detail > img, .detail > .detail-poster-placeholder { position: sticky; top: 24px; }
+.detail-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin: 18px 0 10px; }
+.detail-actions p { margin: 0; }
+.ep-quick { display: flex; flex-wrap: wrap; gap: 8px; }
+.season-check { width: 18px; height: 18px; margin: 0 12px 0 0; accent-color: #d8a35d; cursor: pointer; flex: none; }
+.season > summary { justify-content: flex-start; }
+.season-meta { margin-left: auto; }

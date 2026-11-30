@@ -123,8 +123,9 @@ function bindAddForm(form, onSubmit, tmdbClient, theatreClient, watchlists, sear
   bindTitleSearch(form, tmdbClient);
   bindProviderSearch(form, tmdbClient);
   bindTheatreSearch(form, theatreClient);
-  form.addEventListener("submit", (event) => {
+  form.addEventListener("submit", async (event) => {
     event.preventDefault();
+    await form._episodePicker?.settled();
     const metadata = form.dataset.metadata ? JSON.parse(form.dataset.metadata) : {};
     const formData = new FormData(form);
     const picker = form._episodePicker;

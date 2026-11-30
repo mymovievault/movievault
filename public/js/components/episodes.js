@@ -21,7 +21,7 @@ export function episodeTrackerShell(movie) {
 
 // Reusable episode picker: renders seasons/episodes into `root` and reports every change.
 export async function mountEpisodePicker(root, { tvId, tmdbClient, watched: initial = {}, onChange = () => {} }) {
-  root.innerHTML = `<div class="ep-head"><div class="ep-progress"><div class="ep-bar"><span data-ep-bar></span></div><p class="ep-summary" data-ep-summary>Loading seasons...</p></div><button type="button" class="button button-primary" data-ep-next hidden></button></div><div class="ep-tools" data-ep-tools hidden><input type="search" data-ep-query placeholder="Search episodes by title or number" aria-label="Search episodes" /><select data-ep-filter aria-label="Filter episodes"><option value="all">All episodes</option><option value="unwatched">Unwatched</option><option value="watched">Watched</option></select></div><p class="search-status" data-ep-search-status role="status"></p><div class="ep-seasons" data-ep-seasons></div><p class="search-status tmdb-attribution">Episode data from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.</p>`;
+  root.innerHTML = `<div class="ep-head"><div class="ep-progress"><div class="ep-bar"><span data-ep-bar></span></div><p class="ep-summary" data-ep-summary>Loading seasons...</p></div><div class="ep-quick"><button type="button" class="button button-primary" data-ep-next hidden></button><button type="button" class="button button-quiet" data-ep-all-seasons hidden>Select all seasons</button><button type="button" class="button button-quiet" data-ep-clear-seasons hidden>Clear all</button></div></div><div class="ep-tools" data-ep-tools hidden><input type="search" data-ep-query placeholder="Search episodes by title or number" aria-label="Search episodes" /><select data-ep-filter aria-label="Filter episodes"><option value="all">All episodes</option><option value="unwatched">Unwatched</option><option value="watched">Watched</option></select></div><p class="search-status" data-ep-search-status role="status"></p><div class="ep-seasons" data-ep-seasons></div><p class="search-status tmdb-attribution">Episode data from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.</p>`;
   const summary = root.querySelector("[data-ep-summary]");
   const bar = root.querySelector("[data-ep-bar]");
   const nextButton = root.querySelector("[data-ep-next]");
@@ -30,7 +30,9 @@ export async function mountEpisodePicker(root, { tvId, tmdbClient, watched: init
   for (const [season, episodes] of Object.entries(initial || {})) watched[season] = [...new Set(episodes)].sort((a, b) => a - b);
   let seasons = [];
   const loaded = new Map();
-  const controller = { getWatched: () => structuredClone(watched), getTotal: () => 0, ready: null };
+  let pending = Promise.resolve();
+  const track = (promise) => { pending = Promise.all([pending, promise]).then(() => {}); return promise; };
+  const controller = { getWatched: () => structuredClone(watched), getTotal: () => 0, ready: null, settled: () => pending };
 
   const total = () => seasons.reduce((sum, season) => sum + season.episodeCount, 0);
   controller.getTotal = total;
@@ -53,6 +55,9 @@ export async function mountEpisodePicker(root, { tvId, tmdbClient, watched: init
       container.querySelector(`[data-season-count="${season.seasonNumber}"]`).textContent = `${done}/${season.episodeCount}`;
       container.querySelector(`[data-season-bar="${season.seasonNumber}"]`).style.width = `${season.episodeCount ? Math.min(100, Math.round((done / season.episodeCount) * 100)) : 0}%`;
       container.querySelector(`details[data-season="${season.seasonNumber}"]`).classList.toggle("is-complete", done >= season.episodeCount);
+      const check = container.querySelector(`[data-season-check="${season.seasonNumber}"]`);
+      check.checked = done >= season.episodeCount;
+      check.indeterminate = done > 0 && done < season.episodeCount;
     }
     container.querySelectorAll("[data-episode]").forEach((box) => { box.checked = has(Number(box.closest("details.season").dataset.season), Number(box.dataset.episode)); box.closest("li").classList.toggle("is-watched", box.checked); });
   };
@@ -66,17 +71,21 @@ export async function mountEpisodePicker(root, { tvId, tmdbClient, watched: init
   };
   const range = (from, to) => Array.from({ length: Math.max(0, to - from + 1) }, (_, index) => from + index);
 
-  const loadSeason = async (season, body) => {
-    if (loaded.has(season.seasonNumber)) return loaded.get(season.seasonNumber);
-    body.innerHTML = `<p class="search-status">Loading episodes...</p>`;
-    try {
-      const episodes = await tmdbClient.seasonEpisodes(tvId, season.seasonNumber);
-      loaded.set(season.seasonNumber, episodes);
-      return episodes;
-    } catch {
-      body.innerHTML = `<p class="search-status">Could not load episodes. Close and reopen to retry.</p>`;
-      return null;
+  const seasonData = (season) => {
+    if (!loaded.has(season.seasonNumber)) {
+      loaded.set(season.seasonNumber, tmdbClient.seasonEpisodes(tvId, season.seasonNumber).catch(() => { loaded.delete(season.seasonNumber); return null; }));
     }
+    return loaded.get(season.seasonNumber);
+  };
+  const episodeNumbers = async (season) => {
+    const episodes = await seasonData(season);
+    return episodes?.length ? episodes.map((episode) => episode.episodeNumber) : range(1, season.episodeCount);
+  };
+  const loadSeason = async (season, body) => {
+    body.innerHTML = `<p class="search-status">Loading episodes...</p>`;
+    const episodes = await seasonData(season);
+    if (!episodes) body.innerHTML = `<p class="search-status">Could not load episodes. Close and reopen to retry.</p>`;
+    return episodes;
   };
   const renderEpisodes = (episodes, body) => {
     body.innerHTML = `<div class="episode-actions"><button type="button" class="button button-quiet" data-season-all>Mark season watched</button><button type="button" class="button button-quiet" data-season-none>Clear season</button></div><ul class="episode-list">${episodes.map((episode) => `<li class="episode-item"><label class="episode-row"><input type="checkbox" data-episode="${episode.episodeNumber}" />${episode.still ? `<img class="episode-still" src="${escapeAttr(episode.still)}" alt="" loading="lazy" />` : ""}<span class="episode-info"><strong>E${episode.episodeNumber} · ${escapeHtml(episode.name)}</strong><small>${escapeHtml([episode.airDate, episode.runtime ? `${episode.runtime} min` : "", episode.rating ? `★ ${episode.rating.toFixed(1)}` : ""].filter(Boolean).join(" · "))}</small>${episode.overview ? `<span class="episode-overview">${escapeHtml(episode.overview)}</span>` : ""}</span></label><div class="episode-links"><button type="button" class="text-link" data-episode-upto="${episode.episodeNumber}">Watched up to here</button><button type="button" class="text-link" data-episode-more="${episode.episodeNumber}">Cast &amp; crew</button></div><div class="episode-credits" data-episode-credits hidden></div></li>`).join("")}</ul>`;
@@ -103,15 +112,27 @@ export async function mountEpisodePicker(root, { tvId, tmdbClient, watched: init
       return;
     }
     if (!seasons.length) { summary.textContent = "No episode information found for this series."; return; }
-    container.innerHTML = seasons.map((season) => `<details class="season" data-season="${season.seasonNumber}"><summary><span class="season-name">${escapeHtml(season.name)}</span><span class="season-meta"><span class="season-bar"><i data-season-bar="${season.seasonNumber}"></i></span><span data-season-count="${season.seasonNumber}"></span></span></summary><div class="season-body" data-season-body></div></details>`).join("");
+    container.innerHTML = seasons.map((season) => `<details class="season" data-season="${season.seasonNumber}"><summary><input type="checkbox" class="season-check" data-season-check="${season.seasonNumber}" aria-label="Mark ${escapeAttr(season.name)} as watched" /><span class="season-name">${escapeHtml(season.name)}</span><span class="season-meta"><span class="season-bar"><i data-season-bar="${season.seasonNumber}"></i></span><span data-season-count="${season.seasonNumber}"></span></span></summary><div class="season-body" data-season-body></div></details>`).join("");
     root.querySelector("[data-ep-tools]").hidden = false;
+    root.querySelectorAll("[data-ep-all-seasons], [data-ep-clear-seasons]").forEach((button) => { button.hidden = false; });
     refresh();
     container.addEventListener("toggle", (event) => { if (event.target.matches?.("details.season") && event.target.open) ensureSeason(event.target); }, true);
     const current = seasons.find((season) => (watched[season.seasonNumber] || []).length < season.episodeCount) || seasons[0];
     container.querySelector(`details[data-season="${current.seasonNumber}"]`).open = true;
   };
 
+  const selectSeasons = (targets, on) => track((async () => {
+    const lists = await Promise.all(targets.map(episodeNumbers));
+    targets.forEach((season, index) => setEpisodes(season.seasonNumber, lists[index], on));
+    changed();
+  })());
   container.addEventListener("change", (event) => {
+    const seasonCheck = event.target.closest("[data-season-check]");
+    if (seasonCheck) {
+      const season = seasons.find((item) => item.seasonNumber === Number(seasonCheck.dataset.seasonCheck));
+      selectSeasons([season], seasonCheck.checked);
+      return;
+    }
     const box = event.target.closest("[data-episode]");
     if (!box) return;
     setEpisodes(Number(box.closest("details.season").dataset.season), [Number(box.dataset.episode)], box.checked);
@@ -155,6 +176,8 @@ export async function mountEpisodePicker(root, { tvId, tmdbClient, watched: init
     changed();
   });
 
+  root.querySelector("[data-ep-all-seasons]").addEventListener("click", () => selectSeasons(seasons, true));
+  root.querySelector("[data-ep-clear-seasons]").addEventListener("click", () => selectSeasons(seasons, false));
   nextButton.addEventListener("click", () => {
     setEpisodes(Number(nextButton.dataset.season), [Number(nextButton.dataset.episode)], true);
     changed();

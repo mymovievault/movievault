@@ -320,24 +320,23 @@ function bindLibraryActions(root, library, render, active, searchApprovedUsers, 
       saveButton.disabled = false;
     }
   }, searchApprovedUsers, theatreClient, tmdbClient));
-  root.querySelectorAll("[data-edit-movie]").forEach((form) => form.querySelector("[data-delete-movie]")?.addEventListener("click", async (event) => {
-    const id = form.dataset.editMovie;
+  const deleteTitle = async (id, button, statusNode) => {
     const title = library.find(id)?.title || "this title";
     if (!window.confirm(`Delete "${title}" from your library? This also removes its watch history and episode progress.`)) return;
-    const button = event.currentTarget;
-    const editStatus = form.querySelector("[data-edit-status]");
     button.disabled = true;
-    editStatus.textContent = "Deleting...";
+    statusNode.textContent = "Deleting...";
     try {
       await deleteMovie(id, `${MOVIE_API_URL}/api/movies`);
       library.remove(id);
       if (root.querySelector(".detail")) window.location.hash = "#/library";
       else render(libraryPage(library, ["watched", "watching"], "Watched & Watching"), active);
     } catch (error) {
-      editStatus.textContent = error.message;
+      statusNode.textContent = error.message;
       button.disabled = false;
     }
-  }));
+  };
+  root.querySelectorAll("[data-edit-movie]").forEach((form) => form.querySelector("[data-delete-movie]")?.addEventListener("click", (event) => deleteTitle(form.dataset.editMovie, event.currentTarget, form.querySelector("[data-edit-status]"))));
+  root.querySelectorAll("[data-delete-title]").forEach((button) => button.addEventListener("click", () => deleteTitle(button.dataset.deleteTitle, button, root.querySelector("[data-delete-status]"))));
   root.querySelectorAll("[data-movie-action]").forEach((button) => button.addEventListener("click", async () => {
     const tmdbId = button.dataset.movieId;
     button.disabled = true;
