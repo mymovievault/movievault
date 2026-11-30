@@ -304,3 +304,13 @@ body.modal-open { overflow: hidden; }
 .episode-picker .episode-still { width: 120px; height: auto; margin: 0; flex: none; }
 .episode-picker .episode-info strong { color: #e9e5dc; font: 700 14px "Manrope", sans-serif; letter-spacing: 0; text-transform: none; }
 .episode-picker .episode-info small { display: block; color: #969b94; font: 10px "DM Mono", monospace; }
+.add-panels-inline { margin: 24px 0 0; }
+/* Poster scrolls with the page but starts at the top */
+.detail > img, .detail > .detail-poster-placeholder { position: static; align-self: start; }
+/* Movie / series type switch */
+.add-type-switch { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 18px 0 0; }
+.add-type-label { margin-right: 6px; color: #828781; font: 10px "DM Mono", monospace; letter-spacing: .08em; text-transform: uppercase; }
+.add-type-option { padding: 9px 16px; color: #a9aea6; background: transparent; border: 1px solid #343833; border-radius: 2px; font: 800 11px "Manrope", sans-serif; letter-spacing: .05em; text-transform: uppercase; cursor: pointer; }
+.add-type-option:hover { color: #e9e5dc; border-color: #50564e; }
+.add-type-option.is-active { color: #151715; background: #d8a35d; border-color: #d8a35d; }
+[data-add-form][hidden] { display: none; }

@@ -279,8 +279,8 @@ function bindShelfControls(library, render, tmdbClient, theatreClient, active, w
         window.location.hash = `#/movie/${(saved || record).tmdbId}`;
         return;
       }
-      const shelf = formData.status === "wishlist" ? "/wishlist" : formData.status === "upcoming" ? "/upcoming" : "/library";
-      const page = shelf === "/wishlist" ? wishlistPage(library, "wishlist", "Wishlist") : shelf === "/upcoming" ? upcomingPage(library, "upcoming", "Upcoming") : libraryPage(library, ["watched", "watching"], "Watched & Watching");
+      const shelf = formData.status === "wishlist" ? "/wishlist" : formData.status === "upcoming" ? "/upcoming" : formData.status === "watching" ? "/watching" : "/library";
+      const page = shelf === "/wishlist" ? wishlistPage(library, "wishlist", "Wishlist") : shelf === "/upcoming" ? upcomingPage(library, "upcoming", "Upcoming") : shelf === "/watching" ? libraryPage(library, ["watching"], "Watching now") : libraryPage(library, ["watched", "watching"], "Watched & Watching");
       render(page, shelf);
     } catch (error) {
       library.remove(record.tmdbId);
