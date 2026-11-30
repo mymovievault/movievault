@@ -2,13 +2,8 @@ import { imageUrl } from "../api/tmdb.js";
 import { escapeAttr, escapeHtml } from "../utils/escape.js";
 import { mountEpisodePicker, statusForProgress, tmdbTvId } from "./episodes.js";
 
-function formMarkup(kind, extra = "") {
-  const series = kind === "series";
-  return `<form class="movie-form" data-add-movie data-kind="${kind}"${extra}><div class="form-heading"><p class="eyebrow">${series ? "NEW SERIES" : "NEW ENTRY"}</p><h2>${series ? "Log a series" : "Log what you are watching"}</h2><p class="form-hint">${series ? "Search TMDB for the series, save it, then tick off episodes one by one on its page." : "Search TMDB by title to fill in the film details, then add your viewing information."}</p></div><div class="form-grid"><label class="form-wide">${series ? "Series title" : "Title or series"}<input name="title" data-title-search required autocomplete="off" placeholder="${series ? "Start typing a series name..." : "Start typing a title..."}" /><div class="search-results" data-title-results></div></label><label>Status<select name="status"><option value="watching">Watching now</option><option value="watched">Watched</option><option value="wishlist">Want to watch</option><option value="upcoming">Upcoming</option></select></label><label>Where are you watching?<select name="watchingMode" data-watching-mode><option value="ott">OTT / streaming</option><option value="theatre">Theatre</option></select></label><label data-ott-field>Region<select name="watchRegion" data-watch-region><option value="IN">India</option><option value="US">United States</option><option value="GB">United Kingdom</option><option value="CA">Canada</option><option value="AU">Australia</option></select></label><label data-ott-field>OTT platform<input name="ottPlatform" data-ott-platform placeholder="Select a provider after choosing a title" /><div class="search-results" data-ott-results></div></label><input name="ottAvailability" data-ott-availability type="hidden" /><label data-theatre-field hidden>Theatre name<input name="theatreName" data-theatre-search autocomplete="off" placeholder="Search a theatre..." /><div class="search-results" data-theatre-results></div></label><label>Your rating<input name="rating" type="number" min="1" max="10" step="1" placeholder="1–10" /></label><label>Watched date<input name="watchedDate" type="date" /></label><input name="poster" data-poster type="hidden" />${series ? `<div class="form-wide episode-picker" data-add-episodes hidden></div>` : ""}<label class="form-wide">Notes<textarea name="notes" rows="3" placeholder="A quick note for future you..."></textarea></label><label class="form-wide">Tags<input name="tags" placeholder="favourite, rewatch" /></label></div><div class="form-actions"><button class="button button-primary" type="submit">${series ? "Save series" : "Save to vault"} <span>↗</span></button><button class="text-link" type="reset">Clear form</button></div></form>`;
-}
-
 export function mediaForm({ inline = true } = {}) {
-  return `<div class="add-panels${inline ? " add-panels-inline" : ""}"><details class="add-movie-panel" data-add-panel="media"><summary class="button button-primary">Add movie / series <span>+</span></summary><div class="add-type-switch" role="group" aria-label="What are you adding?" data-add-type-switch><span class="add-type-label">I am adding a</span><button type="button" class="add-type-option is-active" data-add-type="movie" aria-pressed="true">Movie</button><button type="button" class="add-type-option" data-add-type="series" aria-pressed="false">Series</button></div><div data-add-form="movie">${formMarkup("movie", " data-keep-watching")}</div><div data-add-form="series" hidden>${formMarkup("series")}</div></details></div>`;
+  return `<div class="add-panels${inline ? " add-panels-inline" : ""}"><details class="add-movie-panel" data-add-panel="media"><summary class="button button-primary">Add movie / series <span>+</span></summary><form class="movie-form" data-add-movie data-kind="movie"><div class="form-heading"><p class="eyebrow" data-add-eyebrow>NEW ENTRY</p><h2 data-add-heading>Log what you are watching</h2><p class="form-hint" data-add-hint>Search TMDB by title. Pick a result and the form adapts: movies get viewing details, series get a season and episode picker.</p></div><div class="form-grid"><label class="form-wide">Title<input name="title" data-title-search required autocomplete="off" placeholder="Start typing a movie or series name..." /><div class="search-results" data-title-results></div></label><label>Type<select name="mediaKind" data-media-kind><option value="movie">Movie</option><option value="series">Series</option></select></label><label>Status<select name="status"><option value="watching">Watching now</option><option value="watched">Watched</option><option value="wishlist">Want to watch</option><option value="upcoming">Upcoming</option></select></label><label>Where are you watching?<select name="watchingMode" data-watching-mode><option value="ott">OTT / streaming</option><option value="theatre">Theatre</option></select></label><label data-ott-field>Region<select name="watchRegion" data-watch-region><option value="IN">India</option><option value="US">United States</option><option value="GB">United Kingdom</option><option value="CA">Canada</option><option value="AU">Australia</option></select></label><label data-ott-field>OTT platform<input name="ottPlatform" data-ott-platform placeholder="Select a provider after choosing a title" /><div class="search-results" data-ott-results></div></label><input name="ottAvailability" data-ott-availability type="hidden" /><label data-theatre-field hidden>Theatre name<input name="theatreName" data-theatre-search autocomplete="off" placeholder="Search a theatre..." /><div class="search-results" data-theatre-results></div></label><label>Your rating<input name="rating" type="number" min="1" max="10" step="1" placeholder="1–10" /></label><label>Watched date<input name="watchedDate" type="date" /></label><input name="poster" data-poster type="hidden" /><div class="form-wide episode-picker" data-add-episodes hidden></div><label class="form-wide">Notes<textarea name="notes" rows="3" placeholder="A quick note for future you..."></textarea></label><label class="form-wide">Tags<input name="tags" placeholder="favourite, rewatch" /></label></div><div class="form-actions"><button class="button button-primary" type="submit">Save to vault <span>↗</span></button><button class="text-link" type="reset">Clear form</button></div></form></details></div>`;
 }
 
 export function movieForm() {
@@ -91,18 +86,10 @@ export function bindMovieEditForm(form, onSave, searchApprovedUsers, theatreClie
 }
 
 export function bindMovieForm(root, onSubmit, tmdbClient, theatreClient, watchlists = [], searchApprovedUsers = async () => []) {
-  root.querySelectorAll("[data-add-type-switch]").forEach((group) => group.addEventListener("click", (event) => {
-    const option = event.target.closest("[data-add-type]");
-    if (!option) return;
-    const panel = group.closest("details");
-    group.querySelectorAll("[data-add-type]").forEach((item) => { const active = item === option; item.classList.toggle("is-active", active); item.setAttribute("aria-pressed", String(active)); });
-    panel.querySelectorAll("[data-add-form]").forEach((holder) => { holder.hidden = holder.dataset.addForm !== option.dataset.addType; });
-  }));
   root.querySelectorAll("[data-add-movie]").forEach((form) => bindAddForm(form, onSubmit, tmdbClient, theatreClient, watchlists, searchApprovedUsers));
 }
 
 function bindAddForm(form, onSubmit, tmdbClient, theatreClient, watchlists, searchApprovedUsers) {
-  const kind = form.dataset.kind || "movie";
   const watchedDateInput = form.querySelector('[name="watchedDate"]');
   if (watchedDateInput && !watchedDateInput.value) {
     const today = new Date();
@@ -110,13 +97,12 @@ function bindAddForm(form, onSubmit, tmdbClient, theatreClient, watchlists, sear
   }
   form.querySelector("[data-watch-region]")?.closest("label")?.remove();
   const status = form.querySelector('[name="status"]');
-  if (kind !== "series" && !form.hasAttribute("data-keep-watching")) status?.querySelector('option[value="watching"]')?.remove();
   const wishlistOption = status?.querySelector('option[value="wishlist"]');
   if (wishlistOption) wishlistOption.textContent = "Want to watch / Watchlist";
   const listOptions = watchlists.filter((list) => list.is_owner).map((list) => `<option value="${escapeAttr(list.id)}">${escapeHtml(list.name)}</option>`).join("");
   const statusLabel = status?.closest("label");
   statusLabel?.insertAdjacentHTML("beforebegin", `<label>Save to list<select name="listId" required>${listOptions}</select></label>`);
-  statusLabel?.insertAdjacentHTML("afterend", `<fieldset class="watched-with-field" data-watched-with hidden><legend>Watched with</legend><div class="watched-with-selected" data-watched-with-selected></div><label class="watched-with-search-label">Add people<input type="search" data-watched-with-search autocomplete="off" placeholder="Search people..." role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="watched-with-results-${kind}" /></label><div class="search-results watched-with-results" id="watched-with-results-${kind}" data-watched-with-results role="listbox" aria-label="People to tag"></div><p class="search-status watched-with-status" data-watched-with-status role="status">Type at least 2 characters.</p></fieldset>`);
+  statusLabel?.insertAdjacentHTML("afterend", `<fieldset class="watched-with-field" data-watched-with hidden><legend>Watched with</legend><div class="watched-with-selected" data-watched-with-selected></div><label class="watched-with-search-label">Add people<input type="search" data-watched-with-search autocomplete="off" placeholder="Search people..." role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="watched-with-results-add" /></label><div class="search-results watched-with-results" id="watched-with-results-add" data-watched-with-results role="listbox" aria-label="People to tag"></div><p class="search-status watched-with-status" data-watched-with-status role="status">Type at least 2 characters.</p></fieldset>`);
   const mode = form.querySelector("[data-watching-mode]");
   const watchedWith = form.querySelector("[data-watched-with]");
   const ottField = form.querySelector("[data-ott-field]");
@@ -131,6 +117,18 @@ function bindAddForm(form, onSubmit, tmdbClient, theatreClient, watchlists, sear
   status.addEventListener("change", updateWatchedWith);
   updateWatchedWith();
   const getWatchedWith = bindWatchedWithSearch(form, searchApprovedUsers);
+  const kindSelect = form.elements.mediaKind;
+  const submitLabel = form.querySelector('button[type="submit"]').firstChild;
+  const applyKind = () => {
+    const series = kindSelect.value === "series";
+    form.dataset.kind = series ? "series" : "movie";
+    form.querySelector("[data-add-eyebrow]").textContent = series ? "NEW SERIES" : "NEW ENTRY";
+    form.querySelector("[data-add-heading]").textContent = series ? "Log a series" : "Log what you are watching";
+    submitLabel.nodeValue = series ? "Save series " : "Save to vault ";
+    syncAddEpisodes(form, tmdbClient, series);
+  };
+  kindSelect.addEventListener("change", applyKind);
+  form.addEventListener("reset", () => setTimeout(() => { delete form.dataset.metadata; applyKind(); }, 0));
   bindTitleSearch(form, tmdbClient);
   bindProviderSearch(form, tmdbClient);
   bindTheatreSearch(form, theatreClient);
@@ -141,7 +139,7 @@ function bindAddForm(form, onSubmit, tmdbClient, theatreClient, watchlists, sear
     const formData = new FormData(form);
     const picker = form._episodePicker;
     const episodes = picker ? { watchedEpisodes: picker.getWatched(), totalEpisodes: picker.getTotal() } : {};
-    onSubmit({ ...Object.fromEntries(formData), watchedWith: getWatchedWith(), ...episodes }, metadata, kind);
+    onSubmit({ ...Object.fromEntries(formData), watchedWith: getWatchedWith(), ...episodes }, metadata, kindSelect.value);
   });
 }
 
@@ -340,8 +338,7 @@ function bindTitleSearch(form, tmdbClient) {
     results.innerHTML = `<p class="search-status">Searching TMDB...</p>`;
     timer = setTimeout(async () => {
       try {
-        const found = form.dataset.kind === "series" && tmdbClient.searchTv ? await tmdbClient.searchTv(query).catch(() => tmdbClient.search(query)) : await tmdbClient.search(query);
-        const matches = form.dataset.kind === "series" ? found.filter((item) => item.media_type === "tv" || (item.media_type === "wikidata" && /series/i.test(item.description || ""))) : found;
+        const matches = await tmdbClient.search(query);
         if (currentRequest !== requestId) return;
         results.innerHTML = matches.length ? matches.slice(0, 6).map((item, index) => `<button type="button" class="search-result" data-result-index="${index}">${item.poster_path ? `<img src="${escapeAttr(imageUrl(item.poster_path, "w92"))}" alt="" />` : `<span class="search-result-placeholder" aria-hidden="true">MV</span>`}<span><strong>${escapeHtml(item.title || item.name)}</strong><small>${item.media_type === "wikidata" ? `Wikidata / ${escapeHtml(item.description || "Open movie data")}` : `${escapeHtml((item.release_date || item.first_air_date || "").slice(0, 4))} / ${item.media_type === "tv" ? "Series" : "Movie"}`}</small></span></button>`).join("") : `<p class="search-status">No titles found.</p>`;
         results.querySelectorAll("[data-result-index]").forEach((button) => button.addEventListener("click", async () => {
@@ -351,7 +348,9 @@ function bindTitleSearch(form, tmdbClient) {
           form.querySelector("[data-poster]").value = details.poster || "";
           results.innerHTML = `<p class="search-status is-selected">Selected ${escapeHtml(details.title)}</p><p class="metadata-preview">${escapeHtml(details.year || "")} ${details.genres?.length ? `• ${escapeHtml(details.genres.join(" / "))}` : ""} ${details.runtime ? `• ${escapeHtml(details.runtime)} min` : ""}</p>`;
           loadProviders(form, tmdbClient, details);
-          mountAddEpisodes(form, tmdbClient, details);
+          const kindSelect = form.elements.mediaKind;
+          kindSelect.value = details.mediaType === "tv" ? "series" : "movie";
+          kindSelect.dispatchEvent(new globalThis.Event("change"));
         }));
       } catch {
         if (currentRequest !== requestId) return;
@@ -383,13 +382,21 @@ async function loadProviders(form, tmdbClient, metadata) {
   }
 }
 
-function mountAddEpisodes(form, tmdbClient, details) {
+function syncAddEpisodes(form, tmdbClient, series) {
   const holder = form.querySelector("[data-add-episodes]");
-  if (!holder) return;
+  const metadata = form.dataset.metadata ? JSON.parse(form.dataset.metadata) : null;
+  const tvId = series && metadata ? tmdbTvId(metadata) : "";
+  if (!tvId) {
+    form._episodePicker = null;
+    form._episodeTvId = "";
+    holder.hidden = true;
+    holder.replaceChildren();
+    return;
+  }
+  if (form._episodeTvId === tvId) return;
+  form._episodeTvId = tvId;
   form._episodePicker = null;
-  const tvId = tmdbTvId(details);
-  if (!tvId) { holder.hidden = true; holder.replaceChildren(); return; }
   holder.hidden = false;
   holder.innerHTML = `<h3>Which episodes have you watched?</h3><div data-ep-mount></div>`;
-  mountEpisodePicker(holder.querySelector("[data-ep-mount]"), { tvId, tmdbClient }).then((picker) => { form._episodePicker = picker; });
+  mountEpisodePicker(holder.querySelector("[data-ep-mount]"), { tvId, tmdbClient }).then((picker) => { if (form._episodeTvId === tvId) form._episodePicker = picker; });
 }
