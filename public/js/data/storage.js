@@ -62,6 +62,26 @@ export function respondToInvitation(apiUrl, id, action) {
   });
 }
 
+export function loadRecommendationInbox(apiUrl) {
+  return authRequest(`${apiUrl}/api/recommendations`, { cache: "no-store" });
+}
+
+export function sendRecommendation(apiUrl, { recipient, tmdbId, message }) {
+  return authRequest(`${apiUrl}/api/recommendations`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "send", recipient, tmdbId, message }),
+  });
+}
+
+export function respondToRecommendation(apiUrl, id, action) {
+  return authRequest(`${apiUrl}/api/recommendations`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action, id }),
+  });
+}
+
 export function saveProfile(apiUrl, profile) {
   return authRequest(`${apiUrl}/api/auth/profile`, {
     method: "POST",

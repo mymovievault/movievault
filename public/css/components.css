@@ -325,3 +325,14 @@ body.modal-open { overflow: hidden; }
 .add-movie-panel .season > summary span { line-height: normal; }
 .season > summary .season-meta { margin-left: auto; }
 .season > summary::after { margin-left: 8px; }
+/* Recommend dialog + inbox */
+.recommend-panel { width: min(520px, 100%); max-height: calc(100vh - 40px); overflow-y: auto; }
+.rec-field { display: block; margin: 0 0 14px; color: #828781; font: 10px "DM Mono", monospace; letter-spacing: .08em; text-transform: uppercase; }
+.rec-field input, .rec-field textarea { display: block; width: 100%; margin-top: 8px; padding: 11px 12px; color: #e9e5dc; background: #252925; border: 1px solid #50564e; border-radius: 0; font: 13px "Manrope", sans-serif; letter-spacing: 0; text-transform: none; resize: vertical; }
+.rec-field input:focus, .rec-field textarea:focus { outline: 0; border-color: #d8a35d; }
+.recommend-panel .search-results { margin: 0 0 8px; }
+.recommend-panel .watched-with-selected { margin-bottom: 8px; }
+.recommend-panel .modal-actions { margin-top: 6px; }
+.inbox-section-title { margin: 42px 0 14px; font-size: 20px; }
+.invitation-message { margin: 6px 0 0; color: #b5b9b1; font-style: italic; }
+.recommend-panel .search-status { margin: 8px 0 16px; }

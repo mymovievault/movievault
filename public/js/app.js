@@ -1,5 +1,5 @@
 import { startRouter, registerRoute, canGoBack, goBack } from "./router.js";
-import { loadFlatFile, loadMovie, loadUpcoming, saveMovie, updateMovie, deleteMovie, getSession, loadWatchlists, loadApprovedUsers, loadInvitations, respondToInvitation, logout } from "./data/storage.js";
+import { loadFlatFile, loadMovie, loadUpcoming, saveMovie, updateMovie, deleteMovie, getSession, loadWatchlists, loadApprovedUsers, loadInvitations, respondToInvitation, loadRecommendationInbox, respondToRecommendation, sendRecommendation, logout } from "./data/storage.js";
 import { createLibrary, findByTmdbId } from "./data/library.js";
 import { homePage } from "./pages/home.js";
 import { libraryPage } from "./pages/library.js";
@@ -9,6 +9,7 @@ import { movieModal } from "./components/movie-modal.js";
 import { bindFilters, bindLibraryFilters } from "./components/filters.js";
 import { bindMovieForm } from "./components/movie-form.js";
 import { bindMovieEditForm } from "./components/movie-form.js";
+import { recommendDialog } from "./components/recommend-dialog.js";
 import { confirmDialog } from "./components/confirm-dialog.js";
 import { bindEpisodeTracker, statusForProgress } from "./components/episodes.js";
 import { createTmdbClient } from "./api/tmdb.js";
@@ -20,10 +21,12 @@ import { listsPage, bindLists } from "./pages/lists.js";
 import { profilePage, bindProfile } from "./pages/profile.js";
 import { genreMovies, genrePage } from "./pages/genre.js";
 import { watchedWithPage, bindWatchedWith } from "./pages/watched-with.js";
+import { recommendationsPage, bindRecommendations, loadRecommendations, ownedKeys } from "./pages/recommendations.js";
 import { personPage } from "./pages/person.js";
 import { escapeHtml } from "./utils/escape.js";
 
 const app = document.querySelector("#app");
+let recommendationInbox = [];
 
 async function boot() {
   try {
@@ -47,16 +50,18 @@ async function boot() {
     const refreshInvitations = async () => {
       if (!MOVIE_API_URL) return;
       try {
+        try { recommendationInbox = await loadRecommendationInbox(MOVIE_API_URL); } catch { /* keep the previous inbox */ }
         invitations = await loadInvitations(MOVIE_API_URL);
         invitationError = "";
         invitationsLoadedAt = Date.now();
+        const pendingTotal = invitations.length + recommendationInbox.length;
         const trigger = app.querySelector(".account-trigger");
         trigger?.querySelector(".invitation-count")?.remove();
-        if (trigger && invitations.length) {
+        if (trigger && pendingTotal) {
           const count = document.createElement("span");
           count.className = "invitation-count";
-          count.setAttribute("aria-label", `${invitations.length} pending invitations`);
-          count.textContent = invitations.length;
+          count.setAttribute("aria-label", `${pendingTotal} pending inbox items`);
+          count.textContent = pendingTotal;
           trigger.insertBefore(count, trigger.lastElementChild);
         }
       } catch {
@@ -76,7 +81,7 @@ async function boot() {
     const tmdbClient = TMDB_READ_TOKEN || MOVIE_API_URL ? createTmdbClient({ token: TMDB_READ_TOKEN, apiUrl: MOVIE_API_URL }) : null;
     const theatreClient = createTheatreClient();
     const render = (content, active) => {
-      app.innerHTML = shell(content, active, library, session, invitations.length);
+      app.innerHTML = shell(content, active, library, session, invitations.length + recommendationInbox.length);
       bindNavigation();
       if (active === "/admin") bindAdmin(app, MOVIE_API_URL);
       else if (active === "/invitations") {
@@ -90,6 +95,19 @@ async function boot() {
           } catch (error) {
             app.querySelector("[data-invitation-error]").textContent = error.message;
             button.closest("[data-invitation-id]").querySelectorAll("button").forEach((actionButton) => { actionButton.disabled = false; });
+          }
+        }));
+        app.querySelectorAll("[data-recommendation-action]").forEach((button) => button.addEventListener("click", async () => {
+          const item = button.closest("[data-recommendation-id]");
+          item.querySelectorAll("button").forEach((actionButton) => { actionButton.disabled = true; });
+          try {
+            await respondToRecommendation(MOVIE_API_URL, item.dataset.recommendationId, button.dataset.recommendationAction);
+            if (button.dataset.recommendationAction === "accept") libraryLoadedAt = 0;
+            await refreshInvitations();
+            render(invitationsPage(invitations, invitationError), "/invitations");
+          } catch (error) {
+            app.querySelector("[data-invitation-error]").textContent = error.message;
+            item.querySelectorAll("button").forEach((actionButton) => { actionButton.disabled = false; });
           }
         }));
         app.querySelector("[data-invitation-retry]")?.addEventListener("click", async () => {
@@ -116,6 +134,32 @@ async function boot() {
     registerRoute("/watching", () => render(libraryPage(library, ["watching"], "Watching now"), "/watching"));
     registerRoute("/library", () => render(libraryPage(library, ["watched", "watching"], "Watched & Watching"), "/library"));
     registerRoute("/watched-with", () => render(watchedWithPage(library), "/watched-with"));
+    let recommendationCache = null;
+    registerRoute("/recommendations", async () => {
+      const bindPage = (data) => {
+        render(recommendationsPage({ data }), "/recommendations");
+        bindRecommendations(app, data.items, async (item) => {
+          const details = await tmdbClient.details(item);
+          const record = { ...details, status: "wishlist", tags: ["recommended"], notes: "", rating: null, watchedDate: null, watchedWith: [] };
+          const saved = await saveMovie(record, `${MOVIE_API_URL}/api/movies`);
+          library.add(saved || record);
+          recommendationCache = null;
+        });
+      };
+      if (!tmdbClient) return render(recommendationsPage({ error: "Recommendations need a TMDB connection." }), "/recommendations");
+      const entries = library.all();
+      const owned = ownedKeys([...entries, ...watchlists.flatMap((list) => list.items || [])]);
+      const signature = `${entries.map((entry) => `${entry.tmdbId}:${entry.status}:${entry.rating ?? ""}`).join(",")}|${owned.size}`;
+      if (recommendationCache?.signature === signature && Date.now() - recommendationCache.at < 30 * 60_000) return bindPage(recommendationCache.data);
+      render(recommendationsPage({ loading: true }), "/recommendations");
+      try {
+        const data = await loadRecommendations(tmdbClient, entries, owned);
+        recommendationCache = { signature, data, at: Date.now() };
+        if (window.location.hash.slice(1) === "/recommendations") bindPage(data);
+      } catch {
+        if (window.location.hash.slice(1) === "/recommendations") render(recommendationsPage({ error: "Could not load recommendations right now. Try again shortly." }), "/recommendations");
+      }
+    });
     registerRoute("/wishlist", () => render(wishlistPage(library, "wishlist", "Wishlist"), "/wishlist"));
     registerRoute("/upcoming", () => render(upcomingPage(curatedUpcoming, watchlists), "/upcoming"));
     registerRoute("/admin", () => render(adminPage(), "/admin"));
@@ -157,8 +201,8 @@ async function boot() {
       const now = Date.now();
       if (path === "/invitations" || Date.now() - invitationsLoadedAt > 30_000) await refreshInvitations();
       if (request !== routeRequest) return;
-      const needsLibrary = (path === "/" || path === "/library" || path === "/watching" || path === "/watched-with" || path === "/wishlist" || path.startsWith("/genre/")) && now - libraryLoadedAt > 60_000;
-      const needsLists = (path === "/" || path === "/upcoming" || path.startsWith("/genre/")) && now - listsLoadedAt > 60_000;
+      const needsLibrary = (path === "/" || path === "/library" || path === "/watching" || path === "/watched-with" || path === "/recommendations" || path === "/wishlist" || path.startsWith("/genre/")) && now - libraryLoadedAt > 60_000;
+      const needsLists = (path === "/" || path === "/recommendations" || path === "/upcoming" || path.startsWith("/genre/")) && now - listsLoadedAt > 60_000;
       const needsUpcoming = path === "/upcoming" && now - upcomingLoadedAt > 300_000;
       const movieId = path.startsWith("/movie/") ? path.split("/").pop() : null;
       if (!needsLibrary && !needsLists && !needsUpcoming && !movieId) {
@@ -214,11 +258,13 @@ function shell(content, active, library, session, invitationCount = 0) {
   const stats = library.stats();
   const adminLink = session.role === "admin" ? navItem("/admin", "Admin", active) : "";
   const backButton = canGoBack() ? `<button type="button" class="back-button" data-back aria-label="Go back" title="Go back"><span aria-hidden="true">&larr;</span></button>` : "";
-  return `<header class="topbar"><div class="brand-group">${backButton}<a class="brand" href="#/">MOVIE <span>VAULT</span></a></div><nav>${navItem("/", "Overview", active)}${navItem("/watching", "Watching now", active)}${navItem("/library", "Watched", active)}${navItem("/watched-with", "Watched with", active)}${navItem("/lists", "Watchlists", active)}${navItem("/upcoming", "Upcoming", active)}${adminLink}</nav><details class="account-menu"><summary class="account-trigger"><span class="account-avatar" aria-hidden="true">${escapeHtml(session.login.slice(0, 1).toUpperCase())}</span><span class="account-name">${escapeHtml(session.login)}</span>${invitationCount ? `<span class="invitation-count" aria-label="${invitationCount} pending invitations">${invitationCount}</span>` : ""}<span aria-hidden="true">⌄</span></summary><div class="account-menu-panel"><a class="account-menu-item" href="#/invitations" data-route="/invitations">Invitations</a><a class="account-menu-item" href="#/profile" data-route="/profile">Profile &amp; settings</a><button class="account-menu-item" data-logout>Sign out</button></div></details></header>${content}<footer><span>PERSONAL CINEMA ARCHIVE</span><span>${stats.total} TITLES / DATABASE STORAGE</span></footer>`;
+  return `<header class="topbar"><div class="brand-group">${backButton}<a class="brand" href="#/">MOVIE <span>VAULT</span></a></div><nav>${navItem("/", "Overview", active)}${navItem("/watching", "Watching now", active)}${navItem("/library", "Watched", active)}${navItem("/watched-with", "Watched with", active)}${navItem("/recommendations", "For you", active)}${navItem("/lists", "Watchlists", active)}${navItem("/upcoming", "Upcoming", active)}${adminLink}</nav><details class="account-menu"><summary class="account-trigger"><span class="account-avatar" aria-hidden="true">${escapeHtml(session.login.slice(0, 1).toUpperCase())}</span><span class="account-name">${escapeHtml(session.login)}</span>${invitationCount ? `<span class="invitation-count" aria-label="${invitationCount} pending invitations">${invitationCount}</span>` : ""}<span aria-hidden="true">⌄</span></summary><div class="account-menu-panel"><a class="account-menu-item" href="#/invitations" data-route="/invitations">Invitations</a><a class="account-menu-item" href="#/profile" data-route="/profile">Profile &amp; settings</a><button class="account-menu-item" data-logout>Sign out</button></div></details></header>${content}<footer><span>PERSONAL CINEMA ARCHIVE</span><span>${stats.total} TITLES / DATABASE STORAGE</span></footer>`;
 }
 
 function invitationsPage(invitations, error) {
-  return `<main><section class="page-heading"><p class="eyebrow">YOUR INBOX</p><h1>Invitations</h1></section><section class="invitation-list"><p class="form-error" data-invitation-error role="alert">${escapeHtml(error)}</p>${error ? `<button type="button" class="button button-quiet" data-invitation-retry>Retry</button>` : invitations.length ? invitations.map((invitation) => `<article class="invitation-item" data-invitation-id="${escapeHtml(invitation.id)}"><div><h2>${escapeHtml(invitation.title || "Untitled")}${invitation.year ? ` <small>(${escapeHtml(invitation.year)})</small>` : ""}</h2><p>${escapeHtml(invitation.inviter)} watched this with you.</p></div><div class="invitation-actions"><button type="button" class="button button-primary" data-invitation-action="accept">Accept</button><button type="button" class="button button-quiet" data-invitation-action="decline">Decline</button></div></article>`).join("") : `<div class="empty-state">No pending invitations.</div>`}</section></main>`;
+  const invitationItems = error ? "" : invitations.map((invitation) => `<article class="invitation-item" data-invitation-id="${escapeHtml(invitation.id)}"><div><h2>${escapeHtml(invitation.title || "Untitled")}${invitation.year ? ` <small>(${escapeHtml(invitation.year)})</small>` : ""}</h2><p>${escapeHtml(invitation.inviter)} watched this with you.</p></div><div class="invitation-actions"><button type="button" class="button button-primary" data-invitation-action="accept">Accept</button><button type="button" class="button button-quiet" data-invitation-action="decline">Decline</button></div></article>`).join("");
+  const recommendationItems = recommendationInbox.map((rec) => `<article class="invitation-item" data-recommendation-id="${escapeHtml(rec.id)}"><div><h2>${escapeHtml(rec.title || "Untitled")}${rec.year ? ` <small>(${escapeHtml(rec.year)})</small>` : ""}</h2><p>@${escapeHtml(rec.sender)} recommends this ${rec.media_type === "tv" ? "series" : "movie"}.</p>${rec.message ? `<p class="invitation-message">“${escapeHtml(rec.message)}”</p>` : ""}</div><div class="invitation-actions"><button type="button" class="button button-primary" data-recommendation-action="accept">Add to wishlist</button><button type="button" class="button button-quiet" data-recommendation-action="dismiss">Dismiss</button></div></article>`).join("");
+  return `<main><section class="page-heading"><p class="eyebrow">YOUR INBOX</p><h1>Invitations</h1></section><section class="invitation-list"><p class="form-error" data-invitation-error role="alert">${escapeHtml(error)}</p>${error ? `<button type="button" class="button button-quiet" data-invitation-retry>Retry</button>` : invitationItems || `<div class="empty-state">No pending invitations.</div>`}</section><section class="invitation-list"><h2 class="inbox-section-title">Recommendations for you</h2>${recommendationItems || `<div class="empty-state">No recommendations yet.</div>`}</section></main>`;
 }
 
 function navItem(route, label, active) {
@@ -342,6 +388,26 @@ function bindLibraryActions(root, library, render, active, searchApprovedUsers, 
     }
   };
   root.querySelectorAll("[data-edit-movie]").forEach((form) => form.querySelector("[data-delete-movie]")?.addEventListener("click", (event) => deleteTitle(form.dataset.editMovie, event.currentTarget, form.querySelector("[data-edit-status]"))));
+  root.querySelectorAll("[data-recommend-title]").forEach((button) => button.addEventListener("click", async () => {
+    const id = button.dataset.recommendTitle;
+    const statusNode = root.querySelector("[data-delete-status]");
+    const choice = await recommendDialog({ title: library.find(id)?.title || "this title", searchUsers: searchApprovedUsers });
+    if (!choice) return;
+    button.disabled = true;
+    statusNode.textContent = "Sending...";
+    const sent = [];
+    const failed = [];
+    for (const recipient of choice.recipients) {
+      try {
+        await sendRecommendation(MOVIE_API_URL, { recipient, tmdbId: id, message: choice.message });
+        sent.push(`@${recipient}`);
+      } catch (error) {
+        failed.push(`@${recipient}: ${error.message}`);
+      }
+    }
+    statusNode.textContent = [sent.length ? `Recommended to ${sent.join(", ")}.` : "", ...failed].filter(Boolean).join(" ");
+    button.disabled = false;
+  }));
   root.querySelectorAll("[data-delete-title]").forEach((button) => button.addEventListener("click", () => deleteTitle(button.dataset.deleteTitle, button, root.querySelector("[data-delete-status]"))));
   root.querySelectorAll("[data-movie-action]").forEach((button) => button.addEventListener("click", async () => {
     const tmdbId = button.dataset.movieId;

@@ -58,6 +58,7 @@ async function ready() {
       await sql`CREATE TABLE IF NOT EXISTS watchlist_items (watchlist_id TEXT NOT NULL REFERENCES watchlists(id) ON DELETE CASCADE, tmdb_id TEXT NOT NULL, record JSONB NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), PRIMARY KEY (watchlist_id, tmdb_id))`;
       await sql`CREATE TABLE IF NOT EXISTS media_catalog (media_id TEXT PRIMARY KEY, record JSONB NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`;
       await sql`CREATE TABLE IF NOT EXISTS watched_invitations (id TEXT PRIMARY KEY, inviter_username TEXT NOT NULL REFERENCES users(username) ON DELETE CASCADE, recipient_username TEXT NOT NULL REFERENCES users(username) ON DELETE CASCADE, media_id TEXT NOT NULL REFERENCES media_catalog(media_id) ON DELETE CASCADE, watched_date TEXT, status TEXT NOT NULL DEFAULT 'pending', created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), resolved_at TIMESTAMPTZ, UNIQUE (inviter_username, recipient_username, media_id))`;
+      await sql`CREATE TABLE IF NOT EXISTS movie_recommendations (id TEXT PRIMARY KEY, sender_username TEXT NOT NULL REFERENCES users(username) ON DELETE CASCADE, recipient_username TEXT NOT NULL REFERENCES users(username) ON DELETE CASCADE, media_id TEXT NOT NULL REFERENCES media_catalog(media_id) ON DELETE CASCADE, message TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'pending', created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), resolved_at TIMESTAMPTZ, UNIQUE (sender_username, recipient_username, media_id))`;
       await sql`CREATE TABLE IF NOT EXISTS media_aliases (provider TEXT NOT NULL, external_id TEXT NOT NULL, media_id TEXT NOT NULL REFERENCES media_catalog(media_id) ON DELETE CASCADE, PRIMARY KEY (provider, external_id))`;
       await sql`CREATE TABLE IF NOT EXISTS media_people (person_id TEXT PRIMARY KEY, provider TEXT NOT NULL, external_id TEXT NOT NULL, record JSONB NOT NULL, UNIQUE (provider, external_id))`;
       await sql`CREATE TABLE IF NOT EXISTS media_credits (media_id TEXT NOT NULL REFERENCES media_catalog(media_id) ON DELETE CASCADE, person_id TEXT NOT NULL REFERENCES media_people(person_id), role TEXT NOT NULL, character TEXT NOT NULL DEFAULT '', credit_order INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (media_id, person_id, role, character))`;
@@ -710,4 +711,42 @@ export async function updateUserStatus(userId, status) {
   const sql = await ready();
   const rows = await sql`UPDATE users SET status = ${status} WHERE id = ${userId} RETURNING id, username, status`;
   return rows[0] || null;
+}
+
+export async function createRecommendation(sender, recipient, tmdbId, message) {
+  const sql = await ready();
+  const mediaId = await findOwnedMediaId(sql, sender, tmdbId);
+  if (!mediaId) return { error: "not-owned" };
+  const existing = await sql`SELECT 1 FROM movies WHERE owner_login = ${recipient} AND catalog_id = ${mediaId}`;
+  if (existing.length) return { error: "already-has" };
+  const rows = await sql`INSERT INTO movie_recommendations (id, sender_username, recipient_username, media_id, message) VALUES (${crypto.randomUUID()}, ${sender}, ${recipient}, ${mediaId}, ${message})
+    ON CONFLICT (sender_username, recipient_username, media_id) DO UPDATE SET message = EXCLUDED.message, status = 'pending', created_at = NOW(), resolved_at = NULL
+    RETURNING id`;
+  return { id: rows[0].id, mediaId };
+}
+
+export async function listRecommendations(username) {
+  const sql = await ready();
+  return sql`SELECT rec.id, rec.sender_username AS sender, rec.media_id AS media_id, rec.message, rec.created_at, catalog.record->>'title' AS title, catalog.record->>'poster' AS poster, catalog.record->>'year' AS year, catalog.record->>'mediaType' AS media_type
+    FROM movie_recommendations rec JOIN media_catalog catalog ON catalog.media_id = rec.media_id
+    WHERE rec.recipient_username = ${username} AND rec.status = 'pending' ORDER BY rec.created_at DESC`;
+}
+
+export async function respondToRecommendation(username, recommendationId, action) {
+  const sql = await ready();
+  if (action === "dismiss") {
+    const rows = await sql`UPDATE movie_recommendations SET status = 'dismissed', resolved_at = NOW() WHERE id = ${recommendationId} AND recipient_username = ${username} AND status = 'pending' RETURNING id`;
+    return rows.length > 0;
+  }
+  const rows = await sql`WITH accepted AS (
+      UPDATE movie_recommendations SET status = 'accepted', resolved_at = NOW()
+      WHERE id = ${recommendationId} AND recipient_username = ${username} AND status = 'pending'
+      RETURNING media_id, sender_username
+    ), saved AS (
+      INSERT INTO movies (tmdb_id, owner_login, record, catalog_id)
+      SELECT media_id, ${username}, jsonb_build_object('tmdbId', media_id, 'status', 'wishlist', 'tags', jsonb_build_array('recommended by @' || sender_username)), media_id FROM accepted
+      ON CONFLICT (owner_login, catalog_id) DO NOTHING
+      RETURNING catalog_id
+    ) SELECT media_id FROM accepted`;
+  return rows.length > 0;
 }

@@ -67,6 +67,14 @@ export function createTmdbClient({ token, apiUrl } = {}) {
         productionCompanies: data.production_companies?.map((company) => company.name).filter(Boolean) || [],
       };
     },
+    async recommendations(mediaType, id) {
+      const data = await request(`/${mediaType}/${encodeURIComponent(id)}/recommendations?language=en-US&page=1`);
+      return (data.results || []).map((item) => ({ ...item, media_type: item.media_type || mediaType }));
+    },
+    async trending() {
+      const data = await request(`/trending/all/week?language=en-US`);
+      return (data.results || []).filter((item) => item.media_type === "movie" || item.media_type === "tv");
+    },
     async tvSeasons(tvId) {
       const data = await request(`/tv/${encodeURIComponent(tvId)}?language=en-US`);
       return (data.seasons || []).map((season) => ({ seasonNumber: season.season_number, name: season.name || `Season ${season.season_number}`, episodeCount: season.episode_count || 0 }));
