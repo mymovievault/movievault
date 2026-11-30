@@ -1,21 +1,23 @@
 import { imageUrl } from "../api/tmdb.js";
 import { escapeAttr, escapeHtml } from "../utils/escape.js";
+import { mountEpisodePicker, statusForProgress, tmdbTvId } from "./episodes.js";
 
 function movieFormMarkup(kind) {
   const series = kind === "series";
-  return `<details class="add-movie-panel" data-add-panel="${kind}"><summary class="button button-primary">${series ? "Add a series" : "Add a movie"} <span>+</span></summary><form class="movie-form" data-add-movie data-kind="${kind}"><div class="form-heading"><p class="eyebrow">${series ? "NEW SERIES" : "NEW ENTRY"}</p><h2>${series ? "Log a series" : "Log what you are watching"}</h2><p class="form-hint">${series ? "Search TMDB for the series, save it, then tick off episodes one by one on its page." : "Search TMDB by title to fill in the film details, then add your viewing information."}</p></div><div class="form-grid"><label class="form-wide">${series ? "Series title" : "Title or series"}<input name="title" data-title-search required autocomplete="off" placeholder="${series ? "Start typing a series name..." : "Start typing a title..."}" /><div class="search-results" data-title-results></div></label><label>Status<select name="status"><option value="watching">Watching now</option><option value="watched">Watched</option><option value="wishlist">Want to watch</option><option value="upcoming">Upcoming</option></select></label><label>Where are you watching?<select name="watchingMode" data-watching-mode><option value="ott">OTT / streaming</option><option value="theatre">Theatre</option></select></label><label data-ott-field>Region<select name="watchRegion" data-watch-region><option value="IN">India</option><option value="US">United States</option><option value="GB">United Kingdom</option><option value="CA">Canada</option><option value="AU">Australia</option></select></label><label data-ott-field>OTT platform<input name="ottPlatform" data-ott-platform placeholder="Select a provider after choosing a title" /><div class="search-results" data-ott-results></div></label><input name="ottAvailability" data-ott-availability type="hidden" /><label data-theatre-field hidden>Theatre name<input name="theatreName" data-theatre-search autocomplete="off" placeholder="Search a theatre..." /><div class="search-results" data-theatre-results></div></label><label>Your rating<input name="rating" type="number" min="1" max="10" step="1" placeholder="1–10" /></label><label>Watched date<input name="watchedDate" type="date" /></label><input name="poster" data-poster type="hidden" /><label class="form-wide">Notes<textarea name="notes" rows="3" placeholder="A quick note for future you..."></textarea></label><label class="form-wide">Tags<input name="tags" placeholder="favourite, rewatch" /></label></div><div class="form-actions"><button class="button button-primary" type="submit">${series ? "Save series" : "Save to vault"} <span>↗</span></button><button class="text-link" type="reset">Clear form</button></div></form></details>`;
+  return `<details class="add-movie-panel" data-add-panel="${kind}"><summary class="button button-primary">${series ? "Add a series" : "Add a movie"} <span>+</span></summary><form class="movie-form" data-add-movie data-kind="${kind}"><div class="form-heading"><p class="eyebrow">${series ? "NEW SERIES" : "NEW ENTRY"}</p><h2>${series ? "Log a series" : "Log what you are watching"}</h2><p class="form-hint">${series ? "Search TMDB for the series, save it, then tick off episodes one by one on its page." : "Search TMDB by title to fill in the film details, then add your viewing information."}</p></div><div class="form-grid"><label class="form-wide">${series ? "Series title" : "Title or series"}<input name="title" data-title-search required autocomplete="off" placeholder="${series ? "Start typing a series name..." : "Start typing a title..."}" /><div class="search-results" data-title-results></div></label><label>Status<select name="status"><option value="watching">Watching now</option><option value="watched">Watched</option><option value="wishlist">Want to watch</option><option value="upcoming">Upcoming</option></select></label><label>Where are you watching?<select name="watchingMode" data-watching-mode><option value="ott">OTT / streaming</option><option value="theatre">Theatre</option></select></label><label data-ott-field>Region<select name="watchRegion" data-watch-region><option value="IN">India</option><option value="US">United States</option><option value="GB">United Kingdom</option><option value="CA">Canada</option><option value="AU">Australia</option></select></label><label data-ott-field>OTT platform<input name="ottPlatform" data-ott-platform placeholder="Select a provider after choosing a title" /><div class="search-results" data-ott-results></div></label><input name="ottAvailability" data-ott-availability type="hidden" /><label data-theatre-field hidden>Theatre name<input name="theatreName" data-theatre-search autocomplete="off" placeholder="Search a theatre..." /><div class="search-results" data-theatre-results></div></label><label>Your rating<input name="rating" type="number" min="1" max="10" step="1" placeholder="1–10" /></label><label>Watched date<input name="watchedDate" type="date" /></label><input name="poster" data-poster type="hidden" />${series ? `<div class="form-wide episode-picker" data-add-episodes hidden></div>` : ""}<label class="form-wide">Notes<textarea name="notes" rows="3" placeholder="A quick note for future you..."></textarea></label><label class="form-wide">Tags<input name="tags" placeholder="favourite, rewatch" /></label></div><div class="form-actions"><button class="button button-primary" type="submit">${series ? "Save series" : "Save to vault"} <span>↗</span></button><button class="text-link" type="reset">Clear form</button></div></form></details>`;
 }
 
 export function movieForm() {
   return `<div class="add-panels">${movieFormMarkup("movie")}${movieFormMarkup("series")}</div>`;
 }
 
-export function movieEditForm(movie, { open = false } = {}) {
+export function movieEditForm(movie, { open = false, episodes = true } = {}) {
+  const tvId = episodes ? tmdbTvId(movie) : "";
   const watchedWith = (movie.watchedWith || []).map((username) => `<span class="watched-with-chip"><span class="watched-with-name">@${escapeHtml(username)}</span><button type="button" class="watched-with-remove" data-remove-watched-with="${escapeAttr(username)}" aria-label="Remove @${escapeAttr(username)}">×</button></span>`).join("");
   const peopleResultsId = `edit-watched-with-results-${escapeAttr(movie.tmdbId)}`;
   const statusOption = (value, label) => `<option value="${value}"${movie.status === value ? " selected" : ""}>${label}</option>`;
   const isTheatre = movie.watchingMode === "theatre";
-  return `<details class="movie-edit"${open ? " open" : ""}><summary class="button button-quiet">Edit details</summary>
+  return `<details class="movie-edit" data-edit-details${open ? " open" : ""}><summary class="button button-quiet">Edit details</summary>
     <form class="movie-edit-form" data-edit-movie="${escapeAttr(movie.tmdbId)}">
       <label>Title or series<input name="title" required value="${escapeAttr(movie.title || "")}" /></label>
       <label>Status<select name="status">${statusOption("watching", "Watching now")}${statusOption("watched", "Watched")}${statusOption("wishlist", "Want to watch / Watchlist")}${statusOption("upcoming", "Upcoming")}</select></label>
@@ -25,14 +27,28 @@ export function movieEditForm(movie, { open = false } = {}) {
       <label>Your rating<input name="rating" type="number" min="1" max="10" step="1" value="${escapeAttr(movie.rating ?? "")}" placeholder="1–10" /></label>
       <label>Watched date<input name="watchedDate" type="date" value="${escapeAttr(movie.watchedDate || "")}" /></label>
       <fieldset class="watched-with-field" data-watched-with${movie.status !== "watched" ? " hidden" : ""}><legend>Watched with</legend><div class="watched-with-selected" data-watched-with-selected>${watchedWith}</div><label class="watched-with-search-label">Add people<input type="search" data-watched-with-search autocomplete="off" placeholder="Search people..." role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="${peopleResultsId}" /></label><div class="search-results watched-with-results" id="${peopleResultsId}" data-watched-with-results role="listbox" aria-label="People to tag"></div><p class="search-status watched-with-status" data-watched-with-status role="status">Type at least 2 characters.</p></fieldset>
-      <label>Notes<textarea name="notes" rows="3" placeholder="A quick note for future you...">${escapeHtml(movie.notes || "")}</textarea></label>
+      ${tvId ? `<div class="episode-picker" data-edit-episodes data-tv-id="${escapeAttr(tvId)}" data-watched="${escapeAttr(JSON.stringify(movie.watchedEpisodes || {}))}"><h3>Episodes watched</h3><div data-ep-mount><p class="search-status">Open to load episodes...</p></div></div>` : ""}<label>Notes<textarea name="notes" rows="3" placeholder="A quick note for future you...">${escapeHtml(movie.notes || "")}</textarea></label>
       <label>Tags<input name="tags" value="${escapeAttr((movie.tags || []).join(", "))}" placeholder="favourite, rewatch" /></label>
-      <div class="movie-edit-actions"><button class="button button-primary" type="submit">Save changes</button><p class="search-status" data-edit-status role="status"></p></div>
+      <div class="movie-edit-actions"><button class="button button-primary" type="submit">Save changes</button><button class="button button-danger" type="button" data-delete-movie>Delete</button><p class="search-status" data-edit-status role="status"></p></div>
     </form>
   </details>`;
 }
 
-export function bindMovieEditForm(form, onSave, searchApprovedUsers, theatreClient) {
+export function bindMovieEditForm(form, onSave, searchApprovedUsers, theatreClient, tmdbClient) {
+  let picker = null;
+  const episodeHolder = form.querySelector("[data-edit-episodes]");
+  if (episodeHolder && tmdbClient) {
+    const details = form.closest("[data-edit-details]");
+    const load = () => {
+      if (episodeHolder.dataset.started) return;
+      episodeHolder.dataset.started = "true";
+      let initial = {};
+      try { initial = JSON.parse(episodeHolder.dataset.watched || "{}"); } catch {}
+      mountEpisodePicker(episodeHolder.querySelector("[data-ep-mount]"), { tvId: episodeHolder.dataset.tvId, tmdbClient, watched: initial }).then((mounted) => { picker = mounted; });
+    };
+    if (details?.open) load();
+    else details?.addEventListener("toggle", () => { if (details.open) load(); });
+  }
   const getWatchedWith = bindWatchedWithSearch(form, searchApprovedUsers, [...form.querySelectorAll("[data-remove-watched-with]")].map((button) => button.dataset.removeWatchedWith));
   const mode = form.elements.watchingMode;
   const status = form.elements.status;
@@ -52,9 +68,12 @@ export function bindMovieEditForm(form, onSave, searchApprovedUsers, theatreClie
     const title = values.title.trim();
     if (!title) return;
     const isTheatre = values.watchingMode === "theatre";
+    const progress = picker ? { watchedEpisodes: picker.getWatched(), totalEpisodes: picker.getTotal() } : null;
+    const count = progress ? Object.values(progress.watchedEpisodes).reduce((sum, list) => sum + list.length, 0) : 0;
     onSave({
+      ...(progress || {}),
       title,
-      status: values.status,
+      status: progress ? statusForProgress(values.status, count, progress.totalEpisodes) : values.status,
       watchingMode: values.watchingMode,
       ottPlatform: isTheatre ? "" : values.ottPlatform.trim(),
       theatreName: isTheatre ? values.theatreName.trim() : "",
@@ -62,7 +81,7 @@ export function bindMovieEditForm(form, onSave, searchApprovedUsers, theatreClie
       watchedDate: values.watchedDate || null,
       notes: values.notes.trim(),
       tags: values.tags.split(",").map((tag) => tag.trim()).filter(Boolean),
-      watchedWith: values.status === "watched" ? getWatchedWith() : [],
+      watchedWith: (progress ? statusForProgress(values.status, count, progress.totalEpisodes) : values.status) === "watched" ? getWatchedWith() : [],
     });
   });
 }
@@ -108,7 +127,9 @@ function bindAddForm(form, onSubmit, tmdbClient, theatreClient, watchlists, sear
     event.preventDefault();
     const metadata = form.dataset.metadata ? JSON.parse(form.dataset.metadata) : {};
     const formData = new FormData(form);
-    onSubmit({ ...Object.fromEntries(formData), watchedWith: getWatchedWith() }, metadata, kind);
+    const picker = form._episodePicker;
+    const episodes = picker ? { watchedEpisodes: picker.getWatched(), totalEpisodes: picker.getTotal() } : {};
+    onSubmit({ ...Object.fromEntries(formData), watchedWith: getWatchedWith(), ...episodes }, metadata, kind);
   });
 }
 
@@ -318,6 +339,7 @@ function bindTitleSearch(form, tmdbClient) {
           form.querySelector("[data-poster]").value = details.poster || "";
           results.innerHTML = `<p class="search-status is-selected">Selected ${escapeHtml(details.title)}</p><p class="metadata-preview">${escapeHtml(details.year || "")} ${details.genres?.length ? `• ${escapeHtml(details.genres.join(" / "))}` : ""} ${details.runtime ? `• ${escapeHtml(details.runtime)} min` : ""}</p>`;
           loadProviders(form, tmdbClient, details);
+          mountAddEpisodes(form, tmdbClient, details);
         }));
       } catch {
         if (currentRequest !== requestId) return;
@@ -347,4 +369,15 @@ async function loadProviders(form, tmdbClient, metadata) {
   } catch {
     results.innerHTML = `<p class="search-status">OTT availability is unavailable. Enter the platform manually.</p>`;
   }
+}
+
+function mountAddEpisodes(form, tmdbClient, details) {
+  const holder = form.querySelector("[data-add-episodes]");
+  if (!holder) return;
+  form._episodePicker = null;
+  const tvId = tmdbTvId(details);
+  if (!tvId) { holder.hidden = true; holder.replaceChildren(); return; }
+  holder.hidden = false;
+  holder.innerHTML = `<h3>Which episodes have you watched?</h3><div data-ep-mount></div>`;
+  mountEpisodePicker(holder.querySelector("[data-ep-mount]"), { tvId, tmdbClient }).then((picker) => { form._episodePicker = picker; });
 }

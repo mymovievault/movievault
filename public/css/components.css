@@ -221,3 +221,32 @@ blockquote { max-width: 480px; margin: 0 0 35px; padding-left: 18px; color: #e9e
 .episode-credits[hidden] { display: none; }
 .episode-more { margin-top: 4px; font-size: 11px; }
 @media (max-width: 520px) { .episode-still { width: 84px; } }
+.button-danger { color: #e6877b; background: transparent; border: 1px solid #8a4a42; }
+.button-danger:hover { background: #3a1f1c; }
+/* Episode picker */
+.episode-picker { display: block; padding: 16px; border: 1px solid #343833; background: #191c19; }
+.episode-picker h3 { margin: 0 0 12px; font-size: 16px; }
+.ep-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin-bottom: 14px; }
+.ep-progress { flex: 1 1 240px; min-width: 0; }
+.ep-bar, .season-bar { display: block; height: 6px; background: #2c302b; overflow: hidden; border-radius: 3px; }
+.ep-bar span, .season-bar i { display: block; height: 100%; width: 0; background: #d8a35d; transition: width .25s; }
+.ep-summary { margin: 8px 0 0; color: #b5b9b1; font: 12px "DM Mono", monospace; }
+.ep-note { min-height: 1.2em; margin: 0 0 8px; }
+.ep-tools { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 8px; }
+.ep-tools input, .ep-tools select { padding: 11px 12px; color: #e9e5dc; background: #252925; border: 1px solid #50564e; font: inherit; font-size: 13px; }
+.ep-tools input { flex: 1 1 240px; min-width: 0; }
+.ep-tools select { flex: 0 0 auto; }
+.season > summary { align-items: center; list-style: none; }
+.season > summary::-webkit-details-marker { display: none; }
+.season-name { font-weight: 700; }
+.season-meta { display: flex; align-items: center; gap: 12px; }
+.season-bar { width: 90px; }
+.season.is-complete > summary .season-name::after { content: " ✓"; color: #7fc08a; }
+.episode-item { border-top: 1px solid #2a2e29; padding: 8px 0; }
+.episode-item.is-watched .episode-info strong { color: #8d928a; }
+.episode-item.is-watched .episode-still { opacity: .55; }
+.episode-links { display: flex; flex-wrap: wrap; gap: 14px; margin: 2px 0 0 28px; }
+.episode-links .text-link { font-size: 11px; }
+.episode-credits { margin: 6px 0 0 28px; }
+.episode-info { display: block; min-width: 0; }
+.episode-actions .button { font-size: 10px; }

@@ -56,6 +56,7 @@ export default async function movies(request, response) {
     }
     if (request.method !== "POST") return response.status(405).json({ error: "Method not allowed" });
     if (!request.body?.title || typeof request.body.title !== "string") return response.status(400).json({ error: "A movie title is required" });
+    if (request.body.watchedEpisodes !== undefined && !validWatchedEpisodes(request.body.watchedEpisodes)) return response.status(400).json({ error: "Invalid watched episodes." });
     const submittedWatchedWith = request.body.watchedWith ?? [];
     if (!validWatchedWith(submittedWatchedWith) || !(await areApprovedUsernames(submittedWatchedWith, session.username))) {
       return response.status(400).json({ error: "Choose only approved users for Watched with." });

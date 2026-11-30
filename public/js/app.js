@@ -9,7 +9,7 @@ import { movieModal } from "./components/movie-modal.js";
 import { bindFilters, bindLibraryFilters } from "./components/filters.js";
 import { bindMovieForm } from "./components/movie-form.js";
 import { bindMovieEditForm } from "./components/movie-form.js";
-import { bindEpisodeTracker } from "./components/episodes.js";
+import { bindEpisodeTracker, statusForProgress } from "./components/episodes.js";
 import { createTmdbClient } from "./api/tmdb.js";
 import { TMDB_READ_TOKEN, MOVIE_API_URL } from "./config.js";
 import { createTheatreClient } from "./api/places.js";
@@ -256,7 +256,8 @@ function bindShelfControls(library, render, tmdbClient, theatreClient, active, w
       poster: formData.poster.trim(),
       genres: metadata.genres || ["Uncategorized"],
       runtime: metadata.runtime || 0,
-      status: formData.status,
+      status: kind === "series" && formData.watchedEpisodes ? statusForProgress(formData.status, Object.values(formData.watchedEpisodes).reduce((sum, list) => sum + list.length, 0), formData.totalEpisodes) : formData.status,
+      ...(kind === "series" && formData.watchedEpisodes ? { watchedEpisodes: formData.watchedEpisodes, totalEpisodes: formData.totalEpisodes } : {}),
       rating: formData.rating ? Number(formData.rating) : null,
       watchedDate: formData.watchedDate || null,
       notes: formData.notes.trim(),
@@ -318,7 +319,25 @@ function bindLibraryActions(root, library, render, active, searchApprovedUsers, 
       editStatus.textContent = error.message;
       saveButton.disabled = false;
     }
-  }, searchApprovedUsers, theatreClient));
+  }, searchApprovedUsers, theatreClient, tmdbClient));
+  root.querySelectorAll("[data-edit-movie]").forEach((form) => form.querySelector("[data-delete-movie]")?.addEventListener("click", async (event) => {
+    const id = form.dataset.editMovie;
+    const title = library.find(id)?.title || "this title";
+    if (!window.confirm(`Delete "${title}" from your library? This also removes its watch history and episode progress.`)) return;
+    const button = event.currentTarget;
+    const editStatus = form.querySelector("[data-edit-status]");
+    button.disabled = true;
+    editStatus.textContent = "Deleting...";
+    try {
+      await deleteMovie(id, `${MOVIE_API_URL}/api/movies`);
+      library.remove(id);
+      if (root.querySelector(".detail")) window.location.hash = "#/library";
+      else render(libraryPage(library, ["watched", "watching"], "Watched & Watching"), active);
+    } catch (error) {
+      editStatus.textContent = error.message;
+      button.disabled = false;
+    }
+  }));
   root.querySelectorAll("[data-movie-action]").forEach((button) => button.addEventListener("click", async () => {
     const tmdbId = button.dataset.movieId;
     button.disabled = true;
