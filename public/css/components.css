@@ -286,3 +286,21 @@ body.modal-open { overflow: hidden; }
 .button-danger-solid:hover, .button-danger-solid:focus-visible { filter: brightness(1.08); }
 .modal-actions .button { cursor: pointer; }
 @keyframes modal-fade { from { opacity: 0; } to { opacity: 1; } }
+/* Episode picker layout (also inside the add/edit forms, which restyle inputs and labels) */
+.episode-picker label, .episode-tracker label { color: inherit; font: inherit; letter-spacing: normal; text-transform: none; }
+.episode-picker .season > summary, .episode-tracker .season > summary { display: flex; align-items: center; justify-content: flex-start; gap: 12px; padding: 14px 16px; }
+.episode-picker .season-check, .episode-tracker .season-check, .episode-picker .episode-row input, .episode-tracker .episode-row input { display: inline-block; flex: none; width: 18px; height: 18px; margin: 0; padding: 0; border: 0; background: transparent; accent-color: #d8a35d; }
+.episode-picker .season-name, .episode-tracker .season-name { flex: 0 1 auto; color: #e9e5dc; font: 700 14px "Manrope", sans-serif; letter-spacing: 0; text-transform: none; white-space: nowrap; }
+.episode-picker .season-meta, .episode-tracker .season-meta { display: flex; align-items: center; gap: 12px; margin-left: auto; }
+.episode-picker .season-meta > span, .episode-tracker .season-meta > span { font: 11px "DM Mono", monospace; }
+.season > summary::after { content: ""; flex: none; width: 8px; height: 8px; margin: -3px 2px 0 4px; border-right: 2px solid #969b94; border-bottom: 2px solid #969b94; transform: rotate(45deg); transition: transform .2s, border-color .2s; }
+.season[open] > summary::after { margin-top: 3px; transform: rotate(-135deg); border-color: #d8a35d; }
+.season > summary:hover::after { border-color: #d8a35d; }
+.episode-picker .ep-tools input, .episode-picker .ep-tools select { display: block; width: auto; margin: 0; padding: 11px 12px; color: #e9e5dc; background: #252925; border: 1px solid #50564e; border-radius: 0; font-size: 13px; letter-spacing: 0; text-transform: none; }
+.episode-picker .ep-tools input { flex: 1 1 240px; min-width: 0; }
+.episode-picker .ep-tools input:focus, .episode-picker .ep-tools select:focus { border-color: #d8a35d; }
+.episode-picker .episode-row { display: flex; align-items: flex-start; gap: 12px; padding: 6px 4px; }
+.episode-picker .episode-row input { margin-top: 2px; }
+.episode-picker .episode-still { width: 120px; height: auto; margin: 0; flex: none; }
+.episode-picker .episode-info strong { color: #e9e5dc; font: 700 14px "Manrope", sans-serif; letter-spacing: 0; text-transform: none; }
+.episode-picker .episode-info small { display: block; color: #969b94; font: 10px "DM Mono", monospace; }
