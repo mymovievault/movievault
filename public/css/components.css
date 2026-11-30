@@ -319,3 +319,9 @@ body.modal-open { overflow: hidden; }
 .manual-entry { margin: 0; }
 .manual-entry .text-link { padding: 0; background: transparent; border: 0; border-bottom: 1px solid #50564e; }
 .manual-entry .text-link:hover { color: #e9e5dc; border-color: #d8a35d; }
+/* Season bar: full width, whole bar toggles, chevron pinned to the far right
+   (the generic ".add-movie-panel summary" rule would otherwise shrink it to its content) */
+.season > summary, .add-movie-panel .season > summary { width: 100%; cursor: pointer; }
+.add-movie-panel .season > summary span { line-height: normal; }
+.season > summary .season-meta { margin-left: auto; }
+.season > summary::after { margin-left: 8px; }

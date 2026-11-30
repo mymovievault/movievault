@@ -69,7 +69,7 @@ export default async function movies(request, response) {
     const saved = await upsertMovie(record, session.username);
     await syncWatchedInvitations(session.username, saved.canonicalId, record.watchedWith, record.watchedDate);
     await recordAudit(session.username, "movie_saved", "movie", String(record.tmdbId));
-    return response.status(201).json(record);
+    return response.status(201).json({ ...record, tmdbId: saved.tmdbId, canonicalId: saved.canonicalId });
   } catch (error) {
     return response.status(500).json({ error: error.message });
   }
