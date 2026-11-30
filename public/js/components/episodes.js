@@ -88,7 +88,7 @@ export async function mountEpisodePicker(root, { tvId, tmdbClient, watched: init
     return episodes;
   };
   const renderEpisodes = (episodes, body) => {
-    body.innerHTML = `<div class="episode-actions"><button type="button" class="button button-quiet" data-season-all>Mark season watched</button><button type="button" class="button button-quiet" data-season-none>Clear season</button></div><ul class="episode-list">${episodes.map((episode) => `<li class="episode-item"><label class="episode-row"><input type="checkbox" data-episode="${episode.episodeNumber}" />${episode.still ? `<img class="episode-still" src="${escapeAttr(episode.still)}" alt="" loading="lazy" />` : ""}<span class="episode-info"><strong>E${episode.episodeNumber} · ${escapeHtml(episode.name)}</strong><small>${escapeHtml([episode.airDate, episode.runtime ? `${episode.runtime} min` : "", episode.rating ? `★ ${episode.rating.toFixed(1)}` : ""].filter(Boolean).join(" · "))}</small>${episode.overview ? `<span class="episode-overview">${escapeHtml(episode.overview)}</span>` : ""}</span></label><div class="episode-links"><button type="button" class="text-link" data-episode-upto="${episode.episodeNumber}">Watched up to here</button><button type="button" class="text-link" data-episode-more="${episode.episodeNumber}">Cast &amp; crew</button></div><div class="episode-credits" data-episode-credits hidden></div></li>`).join("")}</ul>`;
+    body.innerHTML = `<div class="episode-actions"><button type="button" class="button button-quiet" data-season-all>Mark season watched</button><button type="button" class="button button-quiet" data-season-none>Clear season</button></div><ul class="episode-list">${episodes.map((episode) => `<li class="episode-item"><label class="episode-row"><input type="checkbox" data-episode="${episode.episodeNumber}" />${episode.still ? `<img class="episode-still" src="${escapeAttr(episode.still)}" alt="" loading="lazy" />` : ""}<span class="episode-info"><strong>E${episode.episodeNumber} · ${escapeHtml(episode.name)}</strong><small>${escapeHtml([episode.airDate, episode.runtime ? `${episode.runtime} min` : "", episode.rating ? `★ ${episode.rating.toFixed(1)}` : ""].filter(Boolean).join(" · "))}</small>${episode.overview ? `<span class="episode-overview">${escapeHtml(episode.overview)}</span>` : ""}</span></label><div class="episode-links"><button type="button" class="button button-primary" data-episode-upto="${episode.episodeNumber}">Watched up to here</button><button type="button" class="button button-quiet" data-episode-more="${episode.episodeNumber}">Details</button></div><div class="episode-credits" data-episode-credits hidden></div></li>`).join("")}</ul>`;
   };
   const ensureSeason = async (details) => {
     const season = seasons.find((item) => item.seasonNumber === Number(details.dataset.season));
@@ -117,8 +117,6 @@ export async function mountEpisodePicker(root, { tvId, tmdbClient, watched: init
     root.querySelectorAll("[data-ep-all-seasons], [data-ep-clear-seasons]").forEach((button) => { button.hidden = false; });
     refresh();
     container.addEventListener("toggle", (event) => { if (event.target.matches?.("details.season") && event.target.open) ensureSeason(event.target); }, true);
-    const current = seasons.find((season) => (watched[season.seasonNumber] || []).length < season.episodeCount) || seasons[0];
-    container.querySelector(`details[data-season="${current.seasonNumber}"]`).open = true;
   };
 
   const selectSeasons = (targets, on) => track((async () => {
@@ -152,7 +150,8 @@ export async function mountEpisodePicker(root, { tvId, tmdbClient, watched: init
       try {
         const info = await tmdbClient.episodeDetails(tvId, seasonNumber, more.dataset.episodeMore);
         const line = (label, values) => values.length ? `<span>${label}: ${escapeHtml(values.join(", "))}</span>` : "";
-        box.innerHTML = [line("Director", info.directors), line("Writers", info.writers), line("Guest stars", info.guestStars.map((person) => person.character ? `${person.name} (${person.character})` : person.name))].join("") || "No cast or crew listed for this episode.";
+        const episode = (await loaded.get(seasonNumber))?.find((item) => String(item.episodeNumber) === more.dataset.episodeMore);
+        box.innerHTML = [episode?.overview ? `<span>${escapeHtml(episode.overview)}</span>` : "", line("Director", info.directors), line("Writers", info.writers), line("Guest stars", info.guestStars.map((person) => person.character ? `${person.name} (${person.character})` : person.name))].join("") || "No cast or crew listed for this episode.";
         box.dataset.loaded = "true";
       } catch {
         box.textContent = "Could not load details.";

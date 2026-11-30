@@ -9,6 +9,7 @@ import { movieModal } from "./components/movie-modal.js";
 import { bindFilters, bindLibraryFilters } from "./components/filters.js";
 import { bindMovieForm } from "./components/movie-form.js";
 import { bindMovieEditForm } from "./components/movie-form.js";
+import { confirmDialog } from "./components/confirm-dialog.js";
 import { bindEpisodeTracker, statusForProgress } from "./components/episodes.js";
 import { createTmdbClient } from "./api/tmdb.js";
 import { TMDB_READ_TOKEN, MOVIE_API_URL } from "./config.js";
@@ -322,7 +323,7 @@ function bindLibraryActions(root, library, render, active, searchApprovedUsers, 
   }, searchApprovedUsers, theatreClient, tmdbClient));
   const deleteTitle = async (id, button, statusNode) => {
     const title = library.find(id)?.title || "this title";
-    if (!window.confirm(`Delete "${title}" from your library? This also removes its watch history and episode progress.`)) return;
+    if (!(await confirmDialog({ eyebrow: "DELETE FROM VAULT", title: `Delete ${title}?`, message: "This removes it from your library, along with your rating, notes, watched with and episode progress. This can't be undone.", confirmLabel: "Delete", danger: true }))) return;
     button.disabled = true;
     statusNode.textContent = "Deleting...";
     try {
@@ -349,7 +350,7 @@ function bindLibraryActions(root, library, render, active, searchApprovedUsers, 
         render(libraryPage(library, ["watched", "watching"], "Watched & Watching"), "/library");
       } else {
         const record = library.find(tmdbId);
-        if (!window.confirm("Remove this title from your library?")) {
+        if (!(await confirmDialog({ eyebrow: "REMOVE FROM VAULT", title: "Remove this title?", message: "It will be removed from your library. You can undo right after.", confirmLabel: "Remove", danger: true }))) {
           button.disabled = false;
           if (status) status.textContent = "Ready.";
           return;

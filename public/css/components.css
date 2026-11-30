@@ -259,3 +259,30 @@ blockquote { max-width: 480px; margin: 0 0 35px; padding-left: 18px; color: #e9e
 .season-check { width: 18px; height: 18px; margin: 0 12px 0 0; accent-color: #d8a35d; cursor: pointer; flex: none; }
 .season > summary { justify-content: flex-start; }
 .season-meta { margin-left: auto; }
+/* Series UI theme fixes */
+.detail > img, .detail > .detail-poster-placeholder { position: sticky; top: 16px; align-self: start; }
+input[type="checkbox"] { accent-color: #d8a35d; color-scheme: dark; }
+.episode-row input, .season-check { flex: none; width: 18px; height: 18px; }
+.episode-item button.text-link, .episode-links button { padding: 6px 10px; color: #d8a35d; background: transparent; border: 1px solid #343833; border-radius: 2px; font: 10px "DM Mono", monospace; letter-spacing: .06em; text-transform: uppercase; transition: border-color .2s, background-color .2s, color .2s; }
+.episode-item button.text-link:hover, .episode-links button:hover, .episode-item button.text-link:focus-visible { color: #e9e5dc; background: #252925; border-color: #d8a35d; }
+.episode-overview { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.episode-credits { padding: 10px 12px; border-left: 2px solid #d8a35d; background: #1f231f; }
+.episode-credits[hidden] { display: none; }
+.episode-links { margin-left: 28px; }
+/* Episode action buttons use the site's button styles */
+.episode-links { gap: 8px; }
+.episode-links .button { padding: 8px 12px; font-size: 10px; gap: 8px; }
+.episode-links .button-quiet { color: #d8a35d; border-color: #50564e; }
+.episode-links .button-quiet:hover, .episode-links .button-quiet:focus-visible { color: #e9e5dc; border-color: #d8a35d; background: #252925; }
+.episode-links .button-primary:hover { filter: brightness(1.08); }
+/* Themed confirmation modal */
+body.modal-open { overflow: hidden; }
+.modal-overlay { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 20px; background: rgba(8, 10, 9, .78); backdrop-filter: blur(3px); animation: modal-fade .15s ease-out; }
+.modal-panel { width: min(440px, 100%); padding: 28px; background: #191c19; border: 1px solid #343833; border-top: 3px solid #d8a35d; box-shadow: 0 24px 60px rgba(0, 0, 0, .5); }
+.modal-panel h2 { margin: 10px 0 12px; font-size: 24px; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.modal-message { margin: 0 0 24px; color: #969b94; font-size: 14px; line-height: 1.7; }
+.modal-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+.button-danger-solid { color: #1a0f0d; background: #e6877b; }
+.button-danger-solid:hover, .button-danger-solid:focus-visible { filter: brightness(1.08); }
+.modal-actions .button { cursor: pointer; }
+@keyframes modal-fade { from { opacity: 0; } to { opacity: 1; } }
