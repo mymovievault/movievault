@@ -197,3 +197,18 @@ blockquote { max-width: 480px; margin: 0 0 35px; padding-left: 18px; color: #e9e
 .watched-with-group { margin-top: 36px; }
 .watched-with-group h2 { margin: 0 0 16px; font-size: 22px; }
 .watched-with-group[hidden] { display: none; }
+.episode-tracker { margin: 26px 0; }
+.episode-tracker h2 { margin: 0 0 8px; font-size: 22px; }
+.season { border: 1px solid #343833; margin-top: 8px; background: #191c19; }
+.season > summary { display: flex; justify-content: space-between; gap: 12px; padding: 12px 14px; cursor: pointer; }
+.season > summary span { color: #d8a35d; font: 11px "DM Mono", monospace; }
+.season-body { padding: 0 14px 14px; }
+.episode-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.episode-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.episode-row { display: flex; align-items: flex-start; gap: 10px; padding: 6px 4px; cursor: pointer; }
+.episode-row input { margin-top: 3px; }
+.episode-row small { display: block; color: #969b94; font: 10px "DM Mono", monospace; }
+.episode-search { display: flex; flex-wrap: wrap; gap: 12px; margin: 10px 0; }
+.episode-search .search-box { flex: 1 1 220px; }
+.episode-search select { padding: 10px; color: #e9e5dc; background: #252925; border: 1px solid #50564e; font: inherit; font-size: 12px; }
+.episode-list li[hidden], .season[hidden] { display: none; }

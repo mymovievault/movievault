@@ -11,6 +11,8 @@ const USER_FIELDS = new Set([
   "watchedWith",
   "listId",
   "curatedNote",
+  "watchedEpisodes",
+  "totalEpisodes",
 ]);
 
 function normalizeTmdbId(value) {

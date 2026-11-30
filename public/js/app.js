@@ -9,6 +9,7 @@ import { movieModal } from "./components/movie-modal.js";
 import { bindFilters, bindLibraryFilters } from "./components/filters.js";
 import { bindMovieForm } from "./components/movie-form.js";
 import { bindMovieEditForm } from "./components/movie-form.js";
+import { bindEpisodeTracker } from "./components/episodes.js";
 import { createTmdbClient } from "./api/tmdb.js";
 import { TMDB_READ_TOKEN, MOVIE_API_URL } from "./config.js";
 import { createTheatreClient } from "./api/places.js";
@@ -283,11 +284,20 @@ function bindShelfControls(library, render, tmdbClient, theatreClient, active, w
     const query = search.value.toLowerCase();
     root.querySelectorAll(".movie-card").forEach((card) => { card.hidden = !card.textContent.toLowerCase().includes(query); });
   });
-  bindLibraryActions(root, library, render, active, (query) => loadApprovedUsers(MOVIE_API_URL, query), theatreClient);
+  bindLibraryActions(root, library, render, active, (query) => loadApprovedUsers(MOVIE_API_URL, query), theatreClient, tmdbClient);
 }
 
-function bindLibraryActions(root, library, render, active, searchApprovedUsers, theatreClient) {
+function bindLibraryActions(root, library, render, active, searchApprovedUsers, theatreClient, tmdbClient) {
   const status = root.querySelector("[data-mutation-status]");
+  const tracker = root.querySelector("[data-episode-tracker]");
+  if (tracker && tmdbClient) {
+    const id = tracker.dataset.episodeTracker;
+    bindEpisodeTracker(tracker, library.find(id), tmdbClient, async (changes) => {
+      const updated = await updateMovie(id, changes, `${MOVIE_API_URL}/api/movies`);
+      library.update(id, updated);
+      return library.find(id);
+    });
+  }
   root.querySelectorAll("[data-edit-movie]").forEach((form) => bindMovieEditForm(form, async (changes) => {
     const editStatus = form.querySelector("[data-edit-status]");
     const saveButton = form.querySelector('button[type="submit"]');

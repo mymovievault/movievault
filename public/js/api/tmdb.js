@@ -67,6 +67,14 @@ export function createTmdbClient({ token, apiUrl } = {}) {
         productionCompanies: data.production_companies?.map((company) => company.name).filter(Boolean) || [],
       };
     },
+    async tvSeasons(tvId) {
+      const data = await request(`/tv/${encodeURIComponent(tvId)}?language=en-US`);
+      return (data.seasons || []).map((season) => ({ seasonNumber: season.season_number, name: season.name || `Season ${season.season_number}`, episodeCount: season.episode_count || 0 }));
+    },
+    async seasonEpisodes(tvId, seasonNumber) {
+      const data = await request(`/tv/${encodeURIComponent(tvId)}/season/${encodeURIComponent(seasonNumber)}?language=en-US`);
+      return (data.episodes || []).map((episode) => ({ episodeNumber: episode.episode_number, name: episode.name || `Episode ${episode.episode_number}`, airDate: episode.air_date || "", runtime: episode.runtime || 0 }));
+    },
     async person(id, source = "TMDB") {
       if (source.toLowerCase() === "wikidata") {
         if (!apiUrl) throw new Error("Wikidata profiles require the metadata API.");

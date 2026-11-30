@@ -3,6 +3,13 @@ import { readSession } from "../session.js";
 import { rateLimit } from "../rate-limit.js";
 import { validWatchedWith } from "../watched-with.js";
 
+export function validWatchedEpisodes(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const seasons = Object.entries(value);
+  if (seasons.length > 100) return false;
+  return seasons.every(([season, episodes]) => /^\d{1,3}$/.test(season) && Array.isArray(episodes) && episodes.length <= 2000 && episodes.every((episode) => Number.isInteger(episode) && episode > 0 && episode < 10000));
+}
+
 function headers(response) {
   response.setHeader("Access-Control-Allow-Origin", process.env.FRONTEND_ORIGIN || process.env.FRONTEND_URL || "*");
   response.setHeader("Access-Control-Allow-Credentials", "true");
@@ -33,6 +40,8 @@ export default async function movies(request, response) {
           return response.status(400).json({ error: "Choose only approved users for Watched with." });
         }
       }
+      if (Object.hasOwn(changes, "watchedEpisodes") && !validWatchedEpisodes(changes.watchedEpisodes)) return response.status(400).json({ error: "Invalid watched episodes." });
+      if (Object.hasOwn(changes, "totalEpisodes") && !(Number.isInteger(changes.totalEpisodes) && changes.totalEpisodes >= 0 && changes.totalEpisodes < 100000)) return response.status(400).json({ error: "Invalid episode total." });
       if (changes.status && changes.status !== "watched") changes.watchedWith = [];
       const updated = await updateMovie(request.body?.tmdbId, changes, session.username);
       if (updated && (Object.hasOwn(changes, "watchedWith") || changes.status)) await syncWatchedInvitations(session.username, updated.canonicalId, updated.status === "watched" ? updated.watchedWith || [] : [], updated.watchedDate);
