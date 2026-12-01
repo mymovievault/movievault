@@ -25,6 +25,7 @@ export default async function upcoming(request, response) {
     const trending = await requestJson("/trending/movie/week?language=en-US");
     records.push(...trending.results.slice(0, 8).map((movie) => mapMovie(movie, genres, "Most talked about", "Trending")));
     const unique = records.filter((movie, index, all) => all.findIndex((item) => item.tmdbId === movie.tmdbId) === index);
+    response.setHeader("Cache-Control", "public, max-age=600, s-maxage=3600, stale-while-revalidate=86400");
     return response.status(200).json(unique);
   } catch (error) {
     return response.status(500).json({ error: error.message });

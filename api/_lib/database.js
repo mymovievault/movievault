@@ -37,10 +37,31 @@ export async function claimMigration(sql, version) {
   throw new Error(`Database migration ${version} is still running; retry the request.`);
 }
 
+// Bump this whenever the schema code below changes: databases without the marker row re-run it once.
+const SCHEMA_VERSION = "schema_ready_v2";
+
+async function promoteConfiguredAdmin(sql) {
+  await sql`UPDATE users SET status = 'approved', role = 'admin' WHERE username = ${process.env.ADMIN_USERNAME || "abilash9007"} AND (status IS DISTINCT FROM 'approved' OR role IS DISTINCT FROM 'admin')`;
+}
+
+async function schemaIsCurrent(sql) {
+  try {
+    const rows = await sql`SELECT version FROM schema_migrations WHERE version = ${SCHEMA_VERSION}`;
+    return rows.length > 0;
+  } catch {
+    return false;
+  }
+}
+
 async function ready() {
   if (!schemaPromise) {
     const sql = getSql();
     schemaPromise = (async () => {
+      // Fast path: the schema was already set up, so a cold start costs two queries instead of ~30.
+      if (await schemaIsCurrent(sql)) {
+        await promoteConfiguredAdmin(sql);
+        return;
+      }
       await sql`CREATE TABLE IF NOT EXISTS movies (tmdb_id TEXT NOT NULL, owner_login TEXT, record JSONB NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), PRIMARY KEY (owner_login, tmdb_id))`;
       await sql`ALTER TABLE movies ADD COLUMN IF NOT EXISTS owner_login TEXT`;
       await sql`CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, username TEXT UNIQUE NOT NULL, password_hash TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', role TEXT NOT NULL DEFAULT 'member', created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`;
@@ -373,6 +394,11 @@ async function ready() {
         }
         await sql`DELETE FROM schema_migration_locks WHERE version = ${migrationVersion} AND lock_token = ${migrationToken}`;
       }
+      await sql`CREATE INDEX IF NOT EXISTS movies_owner_created_idx ON movies (owner_login, created_at DESC)`;
+      await sql`CREATE INDEX IF NOT EXISTS watched_invitations_recipient_idx ON watched_invitations (recipient_username, status)`;
+      await sql`CREATE INDEX IF NOT EXISTS movie_recommendations_recipient_idx ON movie_recommendations (recipient_username, status)`;
+      await sql`CREATE INDEX IF NOT EXISTS watchlist_items_catalog_idx ON watchlist_items (catalog_id)`;
+      await sql`INSERT INTO schema_migrations (version) VALUES (${SCHEMA_VERSION}) ON CONFLICT DO NOTHING`;
     })();
   }
   await schemaPromise;
@@ -641,12 +667,11 @@ export async function searchApprovedUsernames(search, exceptUsername) {
 }
 
 export async function areApprovedUsernames(usernames, exceptUsername) {
+  const unique = [...new Set(usernames)];
+  if (!unique.length) return true;
   const sql = await ready();
-  const rows = await Promise.all(usernames.map(async (username) => {
-    const matches = await sql`SELECT 1 FROM users WHERE username = ${username} AND status = 'approved' AND username <> ${exceptUsername}`;
-    return matches.length > 0;
-  }));
-  return rows.every(Boolean);
+  const rows = await sql`SELECT username FROM users WHERE username = ANY(${unique}) AND status = 'approved' AND username <> ${exceptUsername}`;
+  return rows.length === unique.length;
 }
 
 export async function listWatchlists(username) {

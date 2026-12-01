@@ -106,3 +106,9 @@ test("movie search falls back to Wikidata when TMDB is unavailable", async () =>
     globalThis.fetch = originalFetch;
   }
 });
+test("TMDB proxy caches stable data longer than searches", async () => {
+  const { cacheControlFor } = await import("../api/_lib/routes/tmdb.js");
+  assert.match(cacheControlFor("/search/multi?query=heat"), /s-maxage=3600/);
+  assert.match(cacheControlFor("/trending/all/week"), /s-maxage=3600/);
+  assert.match(cacheControlFor("/tv/1396/season/1"), /s-maxage=86400/);
+});

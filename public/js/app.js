@@ -36,8 +36,11 @@ async function boot() {
       bindAuth(app, MOVIE_API_URL);
       return;
     }
-    let library = createLibrary(await loadFlatFile(MOVIE_API_URL ? `${MOVIE_API_URL}/api/movies` : ""));
-    let watchlists = MOVIE_API_URL ? await loadWatchlists(MOVIE_API_URL) : [];
+    // Start every request together instead of one after another.
+    const libraryRequest = loadFlatFile(MOVIE_API_URL ? `${MOVIE_API_URL}/api/movies` : "");
+    const listsRequest = MOVIE_API_URL ? loadWatchlists(MOVIE_API_URL) : Promise.resolve([]);
+    let library;
+    let watchlists = [];
     let libraryLoadedAt = Date.now();
     let listsLoadedAt = Date.now();
     let upcomingLoadedAt = Date.now();
@@ -50,8 +53,12 @@ async function boot() {
     const refreshInvitations = async () => {
       if (!MOVIE_API_URL) return;
       try {
-        try { recommendationInbox = await loadRecommendationInbox(MOVIE_API_URL); } catch { /* keep the previous inbox */ }
-        invitations = await loadInvitations(MOVIE_API_URL);
+        const [inbox, pending] = await Promise.all([
+          loadRecommendationInbox(MOVIE_API_URL).catch(() => recommendationInbox),
+          loadInvitations(MOVIE_API_URL),
+        ]);
+        recommendationInbox = inbox;
+        invitations = pending;
         invitationError = "";
         invitationsLoadedAt = Date.now();
         const pendingTotal = invitations.length + recommendationInbox.length;
@@ -68,16 +75,22 @@ async function boot() {
         invitationError = "Could not load invitations.";
       }
     };
-    await refreshInvitations();
-    if (MOVIE_API_URL) window.setInterval(refreshInvitations, 60_000);
-    try {
-      curatedUpcoming = await loadUpcoming(MOVIE_API_URL);
-    } catch {
+    // Upcoming titles load in the background; the pages that need them wait for this.
+    const upcomingReady = (async () => {
       try {
-        curatedUpcoming = await loadUpcoming();
-      } catch {}
-    }
-    upcomingLoadedAt = Date.now();
+        curatedUpcoming = await loadUpcoming(MOVIE_API_URL);
+      } catch {
+        try { curatedUpcoming = await loadUpcoming(); } catch { /* the Upcoming page shows an empty state */ }
+      }
+      upcomingLoadedAt = Date.now();
+    })();
+    const [libraryRecords, listRecords] = await Promise.all([libraryRequest, listsRequest, refreshInvitations()]);
+    library = createLibrary(libraryRecords);
+    watchlists = listRecords;
+    libraryLoadedAt = Date.now();
+    listsLoadedAt = Date.now();
+    // Poll gently, and only while the tab is visible.
+    if (MOVIE_API_URL) window.setInterval(() => { if (!document.hidden) refreshInvitations(); }, 120_000);
     const tmdbClient = TMDB_READ_TOKEN || MOVIE_API_URL ? createTmdbClient({ token: TMDB_READ_TOKEN, apiUrl: MOVIE_API_URL }) : null;
     const theatreClient = createTheatreClient();
     const render = (content, active) => {
@@ -161,7 +174,10 @@ async function boot() {
       }
     });
     registerRoute("/wishlist", () => render(wishlistPage(library, "wishlist", "Wishlist"), "/wishlist"));
-    registerRoute("/upcoming", () => render(upcomingPage(curatedUpcoming, watchlists), "/upcoming"));
+    registerRoute("/upcoming", async () => {
+      await upcomingReady;
+      render(upcomingPage(curatedUpcoming, watchlists), "/upcoming");
+    });
     registerRoute("/admin", () => render(adminPage(), "/admin"));
     registerRoute("/lists", () => render(listsPage(library), "/lists"));
     registerRoute("/profile", () => render(profilePage(session), "/profile"));
@@ -181,12 +197,17 @@ async function boot() {
         .then((person) => { if (window.location.hash.slice(1) === path) render(personPage(person), ""); })
         .catch(() => { if (window.location.hash.slice(1) === path) render(personPage(null, "Person details are unavailable right now."), ""); });
     });
-    registerRoute("/movie", (path) => {
+    registerRoute("/movie", async (path) => {
       const tmdbId = path.split("/").pop();
-      const movie = fetchedMovieDetail
+      const find = () => fetchedMovieDetail
         ? movieDetail || findByTmdbId(curatedUpcoming, tmdbId)
         : library.find(tmdbId) || findByTmdbId(watchlists.flatMap((list) => list.items || []), tmdbId)
           || findByTmdbId(curatedUpcoming, tmdbId);
+      let movie = find();
+      if (!movie) {
+        await upcomingReady;
+        movie = find();
+      }
       render(movieModal(movie, Boolean(library.find(tmdbId))), "");
     });
     let firstRoute = true;

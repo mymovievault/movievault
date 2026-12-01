@@ -8,7 +8,8 @@ export function imageUrl(path, size = "w500") {
 export function createTmdbClient({ token, apiUrl } = {}) {
   const request = (path) => fetch(token ? `https://api.themoviedb.org/3${path}` : `${apiUrl}/api/tmdb?path=${encodeURIComponent(path)}`, {
     headers: token ? { Authorization: `Bearer ${token}`, accept: "application/json" } : { accept: "application/json" },
-    credentials: "include",
+    // The TMDB proxy needs no session; omitting cookies lets the CDN share one cached copy across users.
+    credentials: token ? "same-origin" : "omit",
   }).then((response) => {
     if (!response.ok) throw new Error("TMDB request failed");
     return response.json();

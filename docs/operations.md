@@ -40,3 +40,6 @@ The smoke check does not require credentials and does not print cookies, tokens,
 ## Third-party attribution
 
 Movie metadata, poster images, release dates, and upcoming/trending data are supplied by TMDB. Movie Vault is not endorsed or certified by TMDB. Keep the TMDB attribution visible in the product footer or About surface, use a restricted read-only API token, and do not expose a server-side token in client configuration. Remove or refresh cached provider data when a user requests deletion.
+## Database schema setup
+
+The API creates and migrates its tables on the first request after a deploy and records `SCHEMA_VERSION` (see `api/_lib/database.js`) in `schema_migrations`. Later cold starts only check that marker. When you change the schema code in `ready()`, bump `SCHEMA_VERSION` so existing databases re-run it once.
