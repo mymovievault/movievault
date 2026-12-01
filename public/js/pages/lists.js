@@ -1,3 +1,4 @@
+import { compareByWatchDate } from "../data/library.js";
 import { movieCard } from "../components/movie-card.js";
 import { escapeAttr, escapeHtml } from "../utils/escape.js";
 
@@ -19,7 +20,7 @@ export async function bindLists(root, apiUrl, onListsChanged = () => {}) {
     const tabs = lists.map((list, index) => `<button type="button" class="list-tab${index === 0 ? " is-active" : ""}" data-list-tab="${escapeAttr(list.id)}">${escapeHtml(list.name)}<small>${list.is_owner ? "Your list" : "Shared"}</small></button>`).join("");
     const selectOptions = lists.map((list) => `<option value="${escapeAttr(list.id)}">${escapeHtml(list.name)}${list.is_owner ? "" : " (shared)"}</option>`).join("");
     const panels = lists.map((list, index) => {
-      const cards = (list.items || []).map((movie) => {
+      const cards = [...(list.items || [])].sort(compareByWatchDate).map((movie) => {
         const card = movieCard(movie);
         return list.is_owner ? card.replace("</article>", `<div class="library-actions"><button class="button button-primary" data-mark-watched="${list.id}" data-movie-id="${movie.tmdbId}">Mark watched</button><button class="button button-quiet" data-remove-item="${list.id}" data-movie-id="${movie.tmdbId}">Remove</button></div></article>`) : card;
       }).join("");

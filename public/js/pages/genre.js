@@ -1,5 +1,6 @@
 import { movieCard } from "../components/movie-card.js";
 import { escapeHtml } from "../utils/escape.js";
+import { compareByWatchDate } from "../data/library.js";
 
 export function genreMovies(genre, libraryMovies, watchlists = []) {
   const uniqueMovies = new Map();
@@ -9,7 +10,7 @@ export function genreMovies(genre, libraryMovies, watchlists = []) {
       if (!uniqueMovies.has(String(movie.tmdbId))) uniqueMovies.set(String(movie.tmdbId), movie);
     }
   }
-  return [...uniqueMovies.values()].filter((movie) => movie.genres?.some((item) => item.toLowerCase() === genre.toLowerCase()));
+  return [...uniqueMovies.values()].filter((movie) => movie.genres?.some((item) => item.toLowerCase() === genre.toLowerCase())).sort(compareByWatchDate);
 }
 
 export function genrePage(genre, movies) {

@@ -3,12 +3,24 @@ export function findByTmdbId(records, tmdbId) {
   return entry ? structuredClone(entry) : undefined;
 }
 
+const isoDate = (value) => (typeof value === "string" && /^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10) : "");
+
+// Newest watch date first; titles without a watch date follow in their existing order.
+export function compareByWatchDate(a, b) {
+  const first = isoDate(a.watchedDate);
+  const second = isoDate(b.watchedDate);
+  if (first && second) return second.localeCompare(first);
+  if (first) return -1;
+  if (second) return 1;
+  return 0;
+}
+
 export function createLibrary(records) {
   let entries = structuredClone(records);
 
   return {
     all() {
-      return structuredClone(entries);
+      return structuredClone(entries).sort(compareByWatchDate);
     },
     find(tmdbId) {
       return findByTmdbId(entries, tmdbId);

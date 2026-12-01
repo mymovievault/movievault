@@ -73,3 +73,15 @@ test("library updates and removes namespaced provider IDs", () => {
   library.remove("wikidata:Q83495");
   assert.equal(library.all().length, 0);
 });
+
+test("library lists titles by watch date, newest first, with undated titles last", async () => {
+  const { createLibrary } = await import("../public/js/data/library.js");
+  const library = createLibrary([
+    { tmdbId: 1, title: "Undated", status: "wishlist" },
+    { tmdbId: 2, title: "Older", status: "watched", watchedDate: "2025-01-10" },
+    { tmdbId: 3, title: "Newest", status: "watched", watchedDate: "2026-11-30" },
+    { tmdbId: 4, title: "Middle", status: "watched", watchedDate: "2025-12-31" },
+    { tmdbId: 5, title: "Bad date", status: "watched", watchedDate: "soon" },
+  ]);
+  assert.deepEqual(library.all().map((entry) => entry.title), ["Newest", "Middle", "Older", "Undated", "Bad date"]);
+});
