@@ -19,7 +19,8 @@ export default async function invitations(request, response) {
     if (!handled) return response.status(404).json({ error: "Invitation is no longer pending." });
     await recordAudit(session.username, `watched_invitation_${action}`, "invitation", id);
     return response.status(200).json({ status: action === "accept" ? "accepted" : "declined" });
-  } catch {
+  } catch (error) {
+    console.error("invitations route failed", error);
     return response.status(500).json({ error: "Could not process invitation." });
   }
 }

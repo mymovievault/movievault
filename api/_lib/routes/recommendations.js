@@ -33,7 +33,8 @@ export default async function recommendations(request, response) {
       return response.status(200).json({ status: action === "accept" ? "accepted" : "dismissed" });
     }
     return response.status(400).json({ error: "Unsupported recommendation action." });
-  } catch {
+  } catch (error) {
+    console.error("recommendations route failed", error);
     return response.status(500).json({ error: "Could not process recommendation." });
   }
 }

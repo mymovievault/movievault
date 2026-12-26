@@ -534,7 +534,7 @@ export async function respondToWatchedInvitation(username, invitationId, action)
         WHEN movies.record->>'status' = 'watched' THEN movies.record
         ELSE movies.record || jsonb_build_object('status', 'watched', 'watchedDate', COALESCE(movies.record->>'watchedDate', EXCLUDED.record->>'watchedDate'))
       END) || jsonb_build_object('watchedWith', CASE
-        WHEN COALESCE(movies.record->'watchedWith', '[]'::jsonb) @> EXCLUDED.record->'watchedWith' THEN COALESCE(movies.record->'watchedWith', '[]'::jsonb)
+        WHEN COALESCE(movies.record->'watchedWith', '[]'::jsonb) @> (EXCLUDED.record->'watchedWith') THEN COALESCE(movies.record->'watchedWith', '[]'::jsonb)
         ELSE COALESCE(movies.record->'watchedWith', '[]'::jsonb) || (EXCLUDED.record->'watchedWith')
       END)
       RETURNING catalog_id
